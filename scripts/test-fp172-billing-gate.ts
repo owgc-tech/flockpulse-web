@@ -149,6 +149,20 @@ async function main() {
   check('DELETE /api/members/me (delete my own account) is allowed (invariant 5)', r.status === 200 && r.reached);
   r = await call('DELETE', '/api/members', admin.token);
   check('DELETE /api/members (remove someone else) is blocked', blockedBody(r, 'BILLING_READ_ONLY', BILLING_READ_ONLY_MESSAGE));
+  r = await call('POST', '/api/members/me/acceptance', member.token);
+  check('POST /api/members/me/acceptance (accept Terms/Privacy, FP-254) is allowed in READ_ONLY', r.status === 200 && r.reached);
+  r = await call('POST', '/api/members/me/acceptance', admin.token);
+  check('POST /api/members/me/acceptance is allowed for an Admin in READ_ONLY', r.status === 200 && r.reached);
+  for (const m of ['PATCH', 'DELETE', 'PUT']) {
+    r = await call(m, '/api/members/me/acceptance', member.token);
+    check(`${m} /api/members/me/acceptance follows the normal rule: blocked in READ_ONLY`, blockedBody(r, 'BILLING_READ_ONLY', BILLING_READ_ONLY_MESSAGE));
+  }
+  r = await call('GET', '/api/members/me/acceptance', member.token);
+  check('GET /api/members/me/acceptance follows the normal rule: allowed in READ_ONLY', r.status === 200 && r.reached);
+  for (const p of ['/api/events/abc/view', '/api/announcements/abc/acknowledge', '/api/events', '/api/members']) {
+    r = await call('POST', p, member.token);
+    check(`POST ${p} is still blocked in READ_ONLY`, blockedBody(r, 'BILLING_READ_ONLY', BILLING_READ_ONLY_MESSAGE));
+  }
   r = await call('GET', '/api/billing/status', member.token, 'status');
   check('GET /api/billing/status answers { data: { state: "READ_ONLY" } } for a Member', r.status === 200 && JSON.stringify(r.body) === '{"data":{"state":"READ_ONLY"}}', JSON.stringify(r.body));
   r = await call('POST', '/api/billing/checkout', admin.token);
@@ -172,7 +186,17 @@ async function main() {
   r = await call('DELETE', '/api/members/me', member.token);
   check('DELETE /api/members/me (delete my own account) is still allowed in LOCKED (invariant 5)', r.status === 200 && r.reached);
   r = await call('DELETE', '/api/members/me/acceptance', member.token);
-  check('DELETE /api/members/me/acceptance (a different path) is blocked in LOCKED', blockedBody(r, 'BILLING_LOCKED', BILLING_LOCKED_MESSAGE));
+  check('DELETE /api/members/me/acceptance (a different method) is blocked in LOCKED', blockedBody(r, 'BILLING_LOCKED', BILLING_LOCKED_MESSAGE));
+  r = await call('POST', '/api/members/me/acceptance', member.token);
+  check('POST /api/members/me/acceptance (accept Terms/Privacy, FP-254) is allowed in LOCKED', r.status === 200 && r.reached);
+  for (const m of ['GET', 'PATCH', 'PUT']) {
+    r = await call(m, '/api/members/me/acceptance', member.token);
+    check(`${m} /api/members/me/acceptance follows the normal rule: blocked in LOCKED`, blockedBody(r, 'BILLING_LOCKED', BILLING_LOCKED_MESSAGE));
+  }
+  for (const p of ['/api/events/abc/view', '/api/announcements/abc/acknowledge', '/api/events', '/api/members']) {
+    r = await call('POST', p, member.token);
+    check(`POST ${p} is still blocked in LOCKED`, blockedBody(r, 'BILLING_LOCKED', BILLING_LOCKED_MESSAGE));
+  }
   r = await call('GET', '/api/billing/status', member.token, 'status');
   check('GET /api/billing/status answers LOCKED in LOCKED', r.status === 200 && r.body?.data?.state === 'LOCKED');
   check('status body has only { data: { state } }: no price, no date, no Stripe field',

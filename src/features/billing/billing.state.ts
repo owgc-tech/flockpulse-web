@@ -68,9 +68,12 @@ export interface GateAllowEntry {
 }
 
 // Always allowed, in every state: a member deleting their own account (invariant 5, FP-235/237; that route is
-// DELETE /api/members/me, and only DELETE: the profile PATCH is NOT on the list) and the billing routes.
+// DELETE /api/members/me, and only DELETE: the profile PATCH is NOT on the list), accepting the required
+// Terms/Privacy screen (FP-254: POST /api/members/me/acceptance, POST only, so a member of a READ_ONLY
+// community can still get past it), and the billing routes. The /view and /acknowledge POSTs stay blocked.
 export const BILLING_GATE_ALLOWLIST: readonly GateAllowEntry[] = [
   { path: '/api/members/me', methods: ['DELETE'] },
+  { path: '/api/members/me/acceptance', methods: ['POST'] },
   { path: '/api/billing', includeSubpaths: true },
 ];
 

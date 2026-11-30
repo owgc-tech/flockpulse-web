@@ -135,9 +135,10 @@ for (const state of STATES) {
     for (const pathname of OPEN_PATHS) {
       // The one allowlisted combination among these paths: none (DELETE /api/members/me is checked below).
       const isSelfDelete = method === 'DELETE' && pathname === '/api/members/me';
+      const isAcceptPost = method === 'POST' && pathname === '/api/members/me/acceptance';
       let expected: GateDecision;
       if (state === 'FULL' || state === 'GRACE') expected = 'allow';
-      else if (isSelfDelete) expected = 'allow';
+      else if (isSelfDelete || isAcceptPost) expected = 'allow';
       else if (state === 'READ_ONLY') expected = READ.includes(method) ? 'allow' : 'read-only';
       else expected = 'locked';
       const got = decideGate({ state, method, pathname });
@@ -148,6 +149,9 @@ for (const state of STATES) {
 console.log('  allowlisted routes (always allowed, in every state):');
 const ALLOWED: Array<[string, string]> = [
   ['DELETE', '/api/members/me'],
+  ['POST', '/api/members/me/acceptance'],
+  ['post', '/api/members/me/acceptance'],
+  ['POST', '/api/members/me/acceptance/'],
   ['delete', '/api/members/me'],
   ['DELETE', '/api/members/me/'],
   ['GET', '/api/billing/status'],
@@ -165,6 +169,10 @@ console.log('  near misses stay blocked in LOCKED:');
 for (const [method, pathname] of [
   ['PATCH', '/api/members/me'], ['GET', '/api/members/me'], ['POST', '/api/members/me'],
   ['DELETE', '/api/members'], ['DELETE', '/api/members/me/acceptance'], ['DELETE', '/api/members/mee'],
+  ['PATCH', '/api/members/me/acceptance'], ['PUT', '/api/members/me/acceptance'], ['GET', '/api/members/me/acceptance'],
+  ['POST', '/api/members/me/acceptance/x'], ['POST', '/api/members/me/acceptancex'],
+  ['POST', '/api/events/abc/view'], ['POST', '/api/announcements/abc/acknowledge'],
+  ['POST', '/api/members'], ['POST', '/api/events'],
   ['DELETE', '/api/members/me/x'], ['GET', '/api/billingx/status'], ['GET', '/api/billing'], ['GET', '/api/events'],
   ['DELETE', '/API/members/me'], ['DELETE', '/api/members/ME'],
 ]) {
@@ -175,7 +183,10 @@ check('an empty allowlist blocks even /api/billing/status in LOCKED',
   decideGate({ state: 'LOCKED', method: 'GET', pathname: '/api/billing/status', allowlist: [] }) === 'locked');
 check('isGateAllowlisted matches decideGate for DELETE /api/members/me',
   isGateAllowlisted('DELETE', '/api/members/me') && !isGateAllowlisted('PATCH', '/api/members/me'));
-check('the default allowlist has exactly two entries', BILLING_GATE_ALLOWLIST.length === 2);
+check('isGateAllowlisted: POST acceptance yes; PATCH/DELETE acceptance no',
+  isGateAllowlisted('POST', '/api/members/me/acceptance') && !isGateAllowlisted('PATCH', '/api/members/me/acceptance') &&
+  !isGateAllowlisted('DELETE', '/api/members/me/acceptance'));
+check('the default allowlist has exactly three entries', BILLING_GATE_ALLOWLIST.length === 3);
 
 // --- messages: plain, no prices or plans
 console.log('\n=== messages');
