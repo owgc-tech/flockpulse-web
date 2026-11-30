@@ -1,5 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextRequest, NextResponse } from 'next/server';
+import {
+  BILLING_LOCKED_MESSAGE, BILLING_READ_ONLY_MESSAGE, computeBillingState, decideGate,
+  isEnforcementDisabled, isGateAllowlisted,
+} from '@/src/features/billing/billing.state';
+import { getTenantBillingRow } from '@/src/features/billing/billing.repository';
 
 // DIP-FP-113-web: SR_COORDINATOR/COORDINATOR/COMMUNITY_SERVANT are
 // Admin-tier synonyms (identical access to ADMIN); PASTORAL_LEADER is a
@@ -80,6 +85,33 @@ export function requireRole(minimumRole: Role) {
   };
 }
 
+// FP-172 / FP-173: billing gate. Runs after the caller is known and before the handler.
+// READ_ONLY refuses everything except GET/HEAD/OPTIONS, LOCKED refuses everything, both except the allowlist
+// (own-account deletion and /api/billing/*). FAIL OPEN: if our own billing lookup errors, log it and let the
+// request through, so an outage of this one query cannot lock every community out (DIP 2 revisits this).
+// BILLING_ENFORCEMENT=off turns the gate off outside production only (isEnforcementDisabled).
+async function billingGate(req: NextRequest, ctx: AuthContext): Promise<NextResponse | null> {
+  if (isEnforcementDisabled({ flag: process.env.BILLING_ENFORCEMENT, vercelEnv: process.env.VERCEL_ENV })) return null;
+  const pathname = new URL(req.url).pathname;
+  if (isGateAllowlisted(req.method, pathname)) return null;
+
+  let state;
+  try {
+    state = computeBillingState(await getTenantBillingRow(ctx.tenantId), new Date());
+  } catch (err) {
+    console.error('billing gate: tenant lookup failed, allowing the request (fail open)', {
+      tenantId: ctx.tenantId,
+      message: err instanceof Error ? err.message : String(err),
+    });
+    return null;
+  }
+
+  const decision = decideGate({ state, method: req.method, pathname });
+  if (decision === 'read-only') return errorResponse('BILLING_READ_ONLY', BILLING_READ_ONLY_MESSAGE, 403);
+  if (decision === 'locked') return errorResponse('BILLING_LOCKED', BILLING_LOCKED_MESSAGE, 403);
+  return null;
+}
+
 export async function withAuth(
   req: NextRequest,
   handler: RouteHandler,
@@ -138,6 +170,9 @@ export async function withAuth(
     tenantId,
     memberId: member.id,
   };
+
+  const blocked = await billingGate(req, ctx);
+  if (blocked) return blocked;
 
   return handler(req, ctx, params);
 }
