@@ -8,7 +8,7 @@ import {
   completeFounderRegistrationAction,
   type FounderCompleteState,
 } from './actions';
-import { AcceptTermsCheckbox, ConfirmAdultCheckbox } from '@/src/features/legal/LegalCheckboxes';
+import { AcceptAgreementsCheckbox, AcceptTermsCheckbox, ConfirmAdultCheckbox } from '@/src/features/legal/LegalCheckboxes';
 
 type PageState = 'loading' | 'ready' | 'error';
 
@@ -44,6 +44,7 @@ export default function FounderCompleteForm() {
   const [communityName, setCommunityName] = useState<string>('');
   const [confirmAdult, setConfirmAdult] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
+  const [acceptAgreements, setAcceptAgreements] = useState(false);
 
   // Right column ref for measuring rendered height to set textarea height.
   const rightColRef = useRef<HTMLDivElement>(null);
@@ -266,9 +267,18 @@ export default function FounderCompleteForm() {
             </select>
           </div>
 
+          <div className={fieldClass}>
+            <label htmlFor="organizationLegalName" className={labelClass}>Organization&apos;s legal name</label>
+            <input
+              id="organizationLegalName" name="organizationLegalName" type="text" required maxLength={200}
+              className={inputClass}
+            />
+          </div>
+
           <div className="flex flex-col gap-3">
             <ConfirmAdultCheckbox checked={confirmAdult} onChange={setConfirmAdult} />
             <AcceptTermsCheckbox checked={acceptTerms} onChange={setAcceptTerms} />
+            <AcceptAgreementsCheckbox checked={acceptAgreements} onChange={setAcceptAgreements} />
           </div>
         </div>
       </div>
@@ -276,7 +286,7 @@ export default function FounderCompleteForm() {
       <div className="flex justify-end">
         <button
           type="submit"
-          disabled={isPending || !sessionToken || !confirmAdult || !acceptTerms}
+          disabled={isPending || !sessionToken || !confirmAdult || !acceptTerms || !acceptAgreements}
           className="rounded-full bg-zinc-900 px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
         >
           {isPending ? 'Creating your community…' : 'Create community'}

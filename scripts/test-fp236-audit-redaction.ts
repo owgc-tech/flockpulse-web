@@ -158,10 +158,10 @@ async function main() {
   const founder = await authUser('founder');
   const reg = await createTenantAndFoundingAdmin(founder.token, {
     communityName: 'FP236 Founded ' + stamp, description: null, firstName: 'Founderfirst' + stamp, lastName: 'Founderlast' + stamp,
-    gender: 'MALE', maritalStatus: 'MARRIED', confirmAdult: true, acceptTerms: true,
+    gender: 'MALE', maritalStatus: 'MARRIED', confirmAdult: true, acceptTerms: true, acceptAgreements: true, organizationLegalName: 'Test Org',
   }).catch(async () => createTenantAndFoundingAdmin(founder.token, {
     communityName: 'FP236 Founded ' + stamp, description: null, firstName: 'Founderfirst' + stamp, lastName: 'Founderlast' + stamp,
-    gender: 'MALE', maritalStatus: 'SINGLE', confirmAdult: true, acceptTerms: true,
+    gender: 'MALE', maritalStatus: 'SINGLE', confirmAdult: true, acceptTerms: true, acceptAgreements: true, organizationLegalName: 'Test Org',
   }));
   const founderEntries = await auditRows('member', reg.memberId, 'register');
   check('founder registration: exactly one member/register entry, holding only id, tenant_id, role, role_catalog_entry_id',

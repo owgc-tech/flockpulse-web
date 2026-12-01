@@ -176,7 +176,7 @@ async function main() {
   const f1 = await mkUser('founder1');
   const fr = await createTenantAndFoundingAdmin(f1.token, {
     communityName: `Founded ${run}`, description: null, firstName: 'Fay', lastName: 'One',
-    gender: 'FEMALE', maritalStatus: 'SINGLE', confirmAdult: true, acceptTerms: true,
+    gender: 'FEMALE', maritalStatus: 'SINGLE', confirmAdult: true, acceptTerms: true, acceptAgreements: true, organizationLegalName: 'Test Org',
   });
   const fRows = await acceptanceRows(fr.memberId);
   check('C1 founder registration with both boxes succeeds', !!fr.tenantId && !!fr.memberId);
@@ -194,7 +194,7 @@ async function main() {
     try {
       await createTenantAndFoundingAdmin(f.token, {
         communityName: name, description: null, firstName: 'F', lastName: 'F',
-        gender: 'MALE', maritalStatus: 'SINGLE', confirmAdult, acceptTerms,
+        gender: 'MALE', maritalStatus: 'SINGLE', confirmAdult, acceptTerms, acceptAgreements: true, organizationLegalName: 'Test Org',
       });
     } catch (e) { got = (e as { code?: string }).code ?? ''; }
     const { data: t } = await svc.from('tenants').select('id').eq('name', name);

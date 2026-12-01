@@ -63,3 +63,34 @@ export function ConfirmAdultCheckbox({
     </label>
   );
 }
+
+// FP-282: the third required box on founder registration only (invited members never see it).
+// FINAL wording from the addendum to DIP-FP-282.
+export function AcceptAgreementsCheckbox({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <label className={labelClass}>
+      <input
+        type="checkbox" name="acceptAgreements" required
+        checked={checked} onChange={e => onChange(e.target.checked)}
+        className={boxClass}
+      />
+      <span>
+        I accept the{' '}
+        <a href="/subscription-agreement" target="_blank" rel="noopener noreferrer" className={linkClass}>
+          Subscription Agreement
+        </a>{' '}
+        and the{' '}
+        <a href="/data-processing-agreement" target="_blank" rel="noopener noreferrer" className={linkClass}>
+          Data Processing Agreement
+        </a>{' '}
+        for my organization, I have authority to do so, and my organization is based in Canada (outside Quebec) or the United States.
+      </span>
+    </label>
+  );
+}

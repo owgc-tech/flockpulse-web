@@ -30,6 +30,8 @@ export async function createTenantAndFoundingAdmin(
     maritalStatus: string;
     confirmAdult: boolean;
     acceptTerms: boolean;
+    acceptAgreements: boolean;
+    organizationLegalName: string;
   }
 ): Promise<FounderRegistrationResult> {
   // Step 1: call the RPC authenticated as the founder.
@@ -50,11 +52,18 @@ export async function createTenantAndFoundingAdmin(
       p_marital_status:  params.maritalStatus,
       p_confirm_18:      params.confirmAdult,
       p_accept_terms:    params.acceptTerms,
+      p_accept_agreements: params.acceptAgreements,
+      p_organization_legal_name: params.organizationLegalName,
     }
   );
 
   if (rpcError) {
-    const code = rpcError.message.includes('already registered')
+    // FP-282: the agreements and organization-name messages are checked BEFORE the older ones.
+    const code = rpcError.message.includes('Subscription Agreement')
+      ? 'AGREEMENTS_NOT_ACCEPTED'
+      : rpcError.message.includes('Organization legal name')
+        ? 'ORGANIZATION_NAME_INVALID'
+        : rpcError.message.includes('already registered')
       ? 'ALREADY_REGISTERED'
       : rpcError.message.includes('confirm you are 18')
         ? 'ADULT_NOT_CONFIRMED'
