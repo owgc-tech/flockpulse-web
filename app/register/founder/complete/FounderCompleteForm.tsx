@@ -271,8 +271,12 @@ export default function FounderCompleteForm() {
             <label htmlFor="organizationLegalName" className={labelClass}>Organization&apos;s legal name</label>
             <input
               id="organizationLegalName" name="organizationLegalName" type="text" required maxLength={200}
+              aria-describedby="organizationLegalNameHelp"
               className={inputClass}
             />
+            <p id="organizationLegalNameHelp" className="text-xs text-zinc-500 dark:text-zinc-400">
+              If you are an informal group, use the name your group goes by. You do not need to enter your own name.
+            </p>
           </div>
 
           <div className="flex flex-col gap-3">
