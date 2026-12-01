@@ -260,8 +260,10 @@ for (const [slug, doc, title] of [
   const page = read(`app/${slug}/page.tsx`);
   check(`/${slug}: force-static, title, <LegalPage doc="${doc}" />`,
     page.includes("export const dynamic = 'force-static';") && page.includes(`title: '${title}'`) && page.includes(`<LegalPage doc="${doc}" />`));
-  check(`content/legal/${slug}.md exists and holds [TO DECIDE] (production shows 404 on purpose)`,
-    existsSync(`content/legal/${slug}.md`) && read(`content/legal/${slug}.md`).includes('[TO DECIDE]'));
+  // FP-287: the final texts are in. The file exists, starts with "# FlockPulse", and is no placeholder any more.
+  check(`content/legal/${slug}.md exists, starts with "# FlockPulse", and no longer says "This document is being finalized."`,
+    existsSync(`content/legal/${slug}.md`) && read(`content/legal/${slug}.md`).startsWith('# FlockPulse') &&
+    !read(`content/legal/${slug}.md`).includes('This document is being finalized.'));
   check(`resolveLegalHref('${slug}.md') -> /${slug}`, resolveLegalHref(`${slug}.md`) === `/${slug}`);
 }
 const lp = read('src/features/legal-pages/LegalPage.tsx');

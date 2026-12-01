@@ -1,11 +1,12 @@
 /**
- * FP-249 legal pages tests. Pure: reads the four real files in content/legal/ and calls the helpers in
+ * FP-249 legal pages tests (FP-287: all seven documents are final). Pure: reads the seven real files in content/legal/ and calls the helpers in
  * src/features/legal-pages/legal-content.ts. No network, no database (assertLocalDb with allowUnset, as the other pure scripts do).
  * NOT covered: the rendered HTML (checked separately by fetching `npm run dev:local`), dark mode, a phone.
  * Also run scripts/test-site-gate.ts (the gate must be unchanged).
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { GATE_PUBLIC_PATHS } from '../src/lib/site-gate';
 import {
   hasUnfinishedMarkers,
@@ -23,13 +24,21 @@ function check(name: string, ok: boolean) {
   if (!ok) failed++;
 }
 
-const FILES = ['privacy-policy', 'terms-of-service', 'support-page', 'account-deletion-page'] as const;
-// What each stripped file must still end with.
+const FILES = [
+  'privacy-policy', 'terms-of-service', 'support-page', 'account-deletion-page',
+  'subscription-agreement', 'data-processing-agreement', 'sub-processors',
+] as const;
+// What each stripped file must still end with. The first four are unchanged from FP-249 (the final texts of
+// FP-287 still end the same way). The last three are read from Harvey's real files (FP-287): the Subscription
+// Agreement ends with its price list, the DPA with its last safeguard, the Sub-processors list with the contact.
 const ENDS_WITH: Record<(typeof FILES)[number], RegExp> = {
   'privacy-policy': /support@flockpulse\.ca[\s\S]*we will give you one\.\n$/,
   'terms-of-service': /support@flockpulse\.ca[\s\S]*we will give you one\.\n$/,
   'support-page': /\[Delete your account\]\(account-deletion-page\.md\)\n$/,
   'account-deletion-page': /\[support@flockpulse\.ca\]\(mailto:support@flockpulse\.ca\)\. Our Privacy Officer is Joseph Punzalan\.\n$/,
+  'subscription-agreement': /\*\*Enterprise\*\* \(over 1,500 members\): contact us \(custom order form\)\.\n\nPrices exclude applicable taxes\.\n$/,
+  'data-processing-agreement': /- Administrator and system actions are written to an audit log\.\n- We review security updates for our software every week\.\n$/,
+  'sub-processors': /## 9\. Contact\n\nsupport@flockpulse\.ca\n$/,
 };
 
 const raw: Record<string, string> = {};
@@ -97,11 +106,18 @@ check('LegalPage source: the p component has whitespace-pre-line',
   /p: \(\{ children \}\) => \(\s*<p className="[^"]*whitespace-pre-line/.test(renderer));
 // Every paragraph (outside lists, tables, headings) with a single line break is an intended one: the date lines
 // (and, in Support / Account Deletion, the "operated by" line followed by "Last updated").
+// FP-287: the header block is 2 lines (Effective date, Last updated) in Terms and Privacy, and 3 lines in the other five
+// (Support and Account Deletion: the "operated by" line first; the three new documents: Version first).
+const HEADER_LINES: Record<(typeof FILES)[number], number> = {
+  'privacy-policy': 2, 'terms-of-service': 2, 'support-page': 3, 'account-deletion-page': 3,
+  'subscription-agreement': 3, 'data-processing-agreement': 3, 'sub-processors': 3,
+};
 for (const f of FILES) {
   const paras = stripped[f].replace(/\r\n/g, '\n').trimEnd().split(/\n{2,}/)
     .filter((b) => b.includes('\n') && !/^(#|\||---|\s*([-*+]|\d+\.) )/.test(b));
-  check(`${f}: the only paragraph containing a line break is the two-line date paragraph (found ${paras.length})`,
-    paras.length === 1 && /\*\*Last updated:\*\*/.test(paras[0]) && paras[0].split('\n').length === 2);
+  const lines = paras[0]?.split('\n') ?? [];
+  check(`${f}: the only paragraph containing a line break is the ${HEADER_LINES[f]}-line header paragraph ending in "Last updated" (found ${paras.length})`,
+    paras.length === 1 && lines.length === HEADER_LINES[f] && /^\*\*Last updated:\*\*/.test(lines[lines.length - 1]) && /\*\*Effective date:\*\*/.test(paras[0]));
 }
 
 // Rendered output: reads the HTML that `npx next build` produced (run the build first).
@@ -109,7 +125,7 @@ const BUILT = path.join(process.cwd(), '.next', 'server', 'app');
 if (!fs.existsSync(path.join(BUILT, 'privacy.html'))) {
   console.log('INFO  SKIPPED rendered-HTML checks: no .next build output (run `npx next build` first)');
 } else {
-  for (const page of ['privacy', 'terms', 'support', 'delete-account']) {
+  for (const page of ['privacy', 'terms', 'support', 'delete-account', 'subscription-agreement', 'data-processing-agreement', 'sub-processors']) {
     const html = fs.readFileSync(path.join(BUILT, `${page}.html`), 'utf8');
     const header = /<header[\s\S]*?<\/header>/.exec(html)?.[0] ?? '';
     check(`${page} (built): header has <img> with src="/flockpulse-logo.png" and alt="FlockPulse"`,
@@ -128,17 +144,24 @@ if (!fs.existsSync(path.join(BUILT, 'privacy.html'))) {
 }
 
 // --- FP-249 go-live: final text, no unfinished markers, exact date lines, cross-links
+// FP-287: Harvey's wording: the real effective date is put in at release (a small docs-only change), so the
+// effective-date line is a sentence for now. Version 1.0 on the three new documents.
+const EFFECTIVE = '**Effective date:** the day this version is published on flockpulse.ca';
+const UPDATED = '**Last updated:** 2026-11-30';
 const DATE_LINES: Record<(typeof FILES)[number], string[]> = {
-  'privacy-policy': ['**Effective date:** 2026-11-21', '**Last updated:** 2026-11-23'],
-  'terms-of-service': ['**Effective date:** 2026-11-21', '**Last updated:** 2026-11-23'],
-  'support-page': ['**Last updated:** 2026-11-23'],
-  'account-deletion-page': ['**Last updated:** 2026-11-23'],
+  'privacy-policy': [EFFECTIVE, UPDATED],
+  'terms-of-service': [EFFECTIVE, UPDATED],
+  'support-page': [EFFECTIVE, UPDATED],
+  'account-deletion-page': [EFFECTIVE, UPDATED],
+  'subscription-agreement': ['**Version:** 1.0', EFFECTIVE, UPDATED],
+  'data-processing-agreement': ['**Version:** 1.0', EFFECTIVE, UPDATED],
+  'sub-processors': ['**Version:** 1.0', EFFECTIVE, UPDATED],
 };
 for (const f of FILES) {
   check(`${f}: no unfinished marker in the stripped text`, !hasUnfinishedMarkers(stripped[f]));
-  check(`${f}: no [TO DECIDE and no [CHECK above the change log`,
-    !stripped[f].includes('[TO DECIDE') && !stripped[f].includes('[CHECK'));
-  const dateLines = stripped[f].split('\n').filter((l) => /^\*\*(Effective date|Last updated):\*\*/.test(l));
+  check(`${f}: no [TO DECIDE, no [CHECK and no [CONFIRM above the change log`,
+    !stripped[f].includes('[TO DECIDE') && !stripped[f].includes('[CHECK') && !stripped[f].includes('[CONFIRM'));
+  const dateLines = stripped[f].split('\n').filter((l) => /^\*\*(Version|Effective date|Last updated):\*\*/.test(l));
   check(`${f}: date lines are exactly ${JSON.stringify(DATE_LINES[f])}`,
     JSON.stringify(dateLines) === JSON.stringify(DATE_LINES[f]));
   check(`${f}: no carriage return in the file (LF only)`, !raw[f].includes('\r'));
@@ -157,24 +180,18 @@ check('privacy-policy links to terms-of-service.md', stripped['privacy-policy'].
 check('GATE_PUBLIC_PATHS is exactly the four legal pages',
   JSON.stringify(GATE_PUBLIC_PATHS) === JSON.stringify(['/privacy', '/terms', '/support', '/delete-account']));
 
-// --- FP-282: three more documents (Subscription Agreement, Data Processing Agreement, Sub-processors).
-// They are PLACEHOLDERS until Harvey's texts arrive (the content swap): each holds [TO DECIDE], so the
-// production build refuses to show it (LegalPage calls notFound()). The four-document loops above are unchanged:
-// they describe the four FINAL texts. The seven routes are checked here.
-const PLACEHOLDERS = ['subscription-agreement', 'data-processing-agreement', 'sub-processors'] as const;
+// --- FP-287: all seven documents are final (Harvey's v1.0 texts). The placeholders and the
+// "This document is being finalized." checks are gone: the loops above now cover all seven files.
 const SEVEN_ROUTES: Record<string, string> = {
   'privacy-policy': '/privacy', 'terms-of-service': '/terms', 'support-page': '/support',
   'account-deletion-page': '/delete-account', 'subscription-agreement': '/subscription-agreement',
   'data-processing-agreement': '/data-processing-agreement', 'sub-processors': '/sub-processors',
 };
-check('seven documents in total (4 final + 3 placeholders)', FILES.length + PLACEHOLDERS.length === 7 && Object.keys(SEVEN_ROUTES).length === 7);
-for (const f of PLACEHOLDERS) {
-  const text = fs.readFileSync(path.join(process.cwd(), 'content', 'legal', `${f}.md`), 'utf8');
-  check(`${f}: placeholder file exists, starts with a "# FlockPulse" heading`, /^# FlockPulse /.test(text));
-  check(`${f}: holds "**Effective date:** [TO DECIDE]" and "This document is being finalized."`,
-    text.includes('**Effective date:** [TO DECIDE]') && text.includes('This document is being finalized.'));
-  check(`${f}: hasUnfinishedMarkers is true (production build shows a 404 on purpose)`, hasUnfinishedMarkers(stripChangeLog(text)));
-  check(`${f}: no carriage return in the file (LF only)`, !text.includes(String.fromCharCode(13)));
+const NEW_THREE = ['subscription-agreement', 'data-processing-agreement', 'sub-processors'] as const;
+check('seven documents in total, all final', FILES.length === 7 && Object.keys(SEVEN_ROUTES).length === 7 && FILES.every((f) => f in SEVEN_ROUTES));
+for (const f of NEW_THREE) {
+  check(`${f}: no "This document is being finalized." left`, !raw[f].includes('This document is being finalized.'));
+  check(`${f}: starts with "# FlockPulse"`, /^# FlockPulse /.test(raw[f]));
 }
 for (const [doc, route] of Object.entries(SEVEN_ROUTES)) {
   check(`resolveLegalHref('${doc}.md') -> ${route}`, resolveLegalHref(`${doc}.md`) === route);
@@ -183,10 +200,46 @@ for (const [doc, route] of Object.entries(SEVEN_ROUTES)) {
   check(`${route}: page exists, force-static, renders <LegalPage doc="${doc}" />`,
     src.includes("export const dynamic = 'force-static';") && src.includes(`<LegalPage doc="${doc}" />`));
 }
+check('the three new routes are NOT in GATE_PUBLIC_PATHS (they go behind "coming soon" if the launch flag is off)',
+  NEW_THREE.every((f) => !GATE_PUBLIC_PATHS.includes(SEVEN_ROUTES[f])));
+
+// (a) the seven files equal the hashes in the DIP (file read as is, nothing normalized)
+const SHA256: Record<(typeof FILES)[number], string> = {
+  'account-deletion-page': 'f8eb660f7f777e6f96836bd4f744aa97f2ca57c6ba676ac4b063824072ba815d',
+  'data-processing-agreement': '38462d13eef3eee74dd6a6029605880bbfd701707d411dc3235e7726701708bf',
+  'privacy-policy': '9d77e4a752d8fb4aada054d180df4b414c0d52b9d69d3614ba79d230fa938726',
+  'sub-processors': '48e3aca8ef01172b6555dbbbee8b8d9c7927a67ccc33d1e57369986a1f67028d',
+  'subscription-agreement': '3734e90dadabbab3b0242bd425ff987a6fced71f334e3c9506596aa42993619d',
+  'support-page': 'd5274d61903b24d117f0501fec9203fd87b219e771b333b76bf49185cde70cd7',
+  'terms-of-service': '40f6be132ce6aba0001bb94cda8e45add90f0eeffce4ee59df07996f806b7cac',
+};
+for (const f of FILES) {
+  const bytes = fs.readFileSync(path.join(process.cwd(), 'content', 'legal', `${f}.md`));
+  check(`${f}.md is byte-identical to Harvey's file (SHA-256 ${SHA256[f].slice(0, 8)}...)`,
+    createHash('sha256').update(bytes).digest('hex') === SHA256[f]);
+}
+
+// (b) every markdown link target in the seven files is one of the seven .md names, a mailto: or an https: address,
+// and resolveLegalHref turns each .md target into its route
+for (const f of FILES) {
+  const targets = [...raw[f].matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1]);
+  const bad = targets.filter((t) => !(/^mailto:/.test(t) || /^https:/.test(t) || (/\.md$/.test(t) && `${t.replace(/\.md$/, '')}` in SEVEN_ROUTES)));
+  check(`${f}: every link target is one of the seven .md names, a mailto: or an https: address (${targets.length} links)`,
+    bad.length === 0, JSON.stringify(bad));
+  const mdTargets = targets.filter((t) => /\.md$/.test(t));
+  check(`${f}: resolveLegalHref turns each .md target into its route (${mdTargets.length} .md links)`,
+    mdTargets.every((t) => resolveLegalHref(t) === SEVEN_ROUTES[t.replace(/\.md$/, '')]));
+}
+
+// (c) and (d): the unfinished-text rule, on synthetic strings (not on real files)
+check('hasUnfinishedMarkers: [CONFIRM is caught', hasUnfinishedMarkers('x [CONFIRM y'));
+const syntheticLog = '\n\n---\n\n## Change log\n\n- quotes [TO DECIDE] and [CHECK] and [CONFIRM] as history\n';
+check('production rule: a marker ABOVE the change log is caught (LegalPage would call notFound())',
+  ['[TO DECIDE x]', '[CHECK x]', '[CONFIRM x]'].every((m) => hasUnfinishedMarkers(stripChangeLog(`# A\n\n${m}${syntheticLog}`))));
+check('production rule: markers only INSIDE the change log are removed first and do not count',
+  !hasUnfinishedMarkers(stripChangeLog(`# A\n\nAll done.${syntheticLog}`)));
 check('LegalPage still refuses unfinished text in production (rule untouched)',
   renderer.includes("process.env.VERCEL_ENV === 'production' && hasUnfinishedMarkers(markdown)") && renderer.includes('notFound();'));
-check('the three new routes are NOT in GATE_PUBLIC_PATHS (they go behind "coming soon" if the launch flag is off)',
-  PLACEHOLDERS.every((f) => !GATE_PUBLIC_PATHS.includes(SEVEN_ROUTES[f])));
 
 // --- the site gate
 

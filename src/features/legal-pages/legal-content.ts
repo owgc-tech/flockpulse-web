@@ -40,8 +40,8 @@ export function resolveLegalHref(href: string): string {
   return Object.prototype.hasOwnProperty.call(LEGAL_LINKS, href) ? LEGAL_LINKS[href] : href;
 }
 
-// True if the text still holds an unfinished marker. Call it on text that has ALREADY been through
-// stripChangeLog: the change logs quote these words as history.
+// True if the text still holds an unfinished marker: [TO DECIDE, [CHECK or [CONFIRM (FP-287). Call it on text
+// that has ALREADY been through stripChangeLog: the change logs quote these words as history.
 export function hasUnfinishedMarkers(markdown: string): boolean {
-  return markdown.includes('[TO DECIDE') || markdown.includes('[CHECK');
+  return markdown.includes('[TO DECIDE') || markdown.includes('[CHECK') || markdown.includes('[CONFIRM');
 }
