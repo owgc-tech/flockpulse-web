@@ -6,6 +6,7 @@ import { getAcceptanceRequired } from '@/src/features/legal/acceptance.service';
 import AdminSidebar from '@/src/components/admin/AdminSidebar';
 import CommunityBanner from '@/src/components/admin/CommunityBanner';
 import UserAvatarMenu from '@/src/components/admin/UserAvatarMenu';
+import AdminFooter from '@/src/components/admin/AdminFooter';
 import { isLeaderTierOrAbove, type Role } from '@/src/lib/auth/middleware';
 
 export default async function AdminShellLayout({ children }: { children: React.ReactNode }) {
@@ -70,6 +71,7 @@ export default async function AdminShellLayout({ children }: { children: React.R
           {children}
         </main>
       </div>
+      <AdminFooter />
     </div>
   );
 }
