@@ -1,4 +1,5 @@
 import FounderRegistrationForm from './FounderRegistrationForm';
+import { TRIAL_NOTICE } from '@/src/features/public-site/plans';
 
 export default function FounderRegistrationPage() {
   return (
@@ -10,6 +11,7 @@ export default function FounderRegistrationPage() {
         <p className="mb-6 text-sm text-zinc-500 dark:text-zinc-400">
           Create your account to get started. You&apos;ll set up your community details on the next step.
         </p>
+        <p className="mb-6 text-xs text-zinc-500 dark:text-zinc-400">{TRIAL_NOTICE}</p>
         <FounderRegistrationForm />
       </div>
     </main>

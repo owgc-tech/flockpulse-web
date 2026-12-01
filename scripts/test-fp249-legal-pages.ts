@@ -157,6 +157,37 @@ check('privacy-policy links to terms-of-service.md', stripped['privacy-policy'].
 check('GATE_PUBLIC_PATHS is exactly the four legal pages',
   JSON.stringify(GATE_PUBLIC_PATHS) === JSON.stringify(['/privacy', '/terms', '/support', '/delete-account']));
 
+// --- FP-282: three more documents (Subscription Agreement, Data Processing Agreement, Sub-processors).
+// They are PLACEHOLDERS until Harvey's texts arrive (the content swap): each holds [TO DECIDE], so the
+// production build refuses to show it (LegalPage calls notFound()). The four-document loops above are unchanged:
+// they describe the four FINAL texts. The seven routes are checked here.
+const PLACEHOLDERS = ['subscription-agreement', 'data-processing-agreement', 'sub-processors'] as const;
+const SEVEN_ROUTES: Record<string, string> = {
+  'privacy-policy': '/privacy', 'terms-of-service': '/terms', 'support-page': '/support',
+  'account-deletion-page': '/delete-account', 'subscription-agreement': '/subscription-agreement',
+  'data-processing-agreement': '/data-processing-agreement', 'sub-processors': '/sub-processors',
+};
+check('seven documents in total (4 final + 3 placeholders)', FILES.length + PLACEHOLDERS.length === 7 && Object.keys(SEVEN_ROUTES).length === 7);
+for (const f of PLACEHOLDERS) {
+  const text = fs.readFileSync(path.join(process.cwd(), 'content', 'legal', `${f}.md`), 'utf8');
+  check(`${f}: placeholder file exists, starts with a "# FlockPulse" heading`, /^# FlockPulse /.test(text));
+  check(`${f}: holds "**Effective date:** [TO DECIDE]" and "This document is being finalized."`,
+    text.includes('**Effective date:** [TO DECIDE]') && text.includes('This document is being finalized.'));
+  check(`${f}: hasUnfinishedMarkers is true (production build shows a 404 on purpose)`, hasUnfinishedMarkers(stripChangeLog(text)));
+  check(`${f}: no carriage return in the file (LF only)`, !text.includes(String.fromCharCode(13)));
+}
+for (const [doc, route] of Object.entries(SEVEN_ROUTES)) {
+  check(`resolveLegalHref('${doc}.md') -> ${route}`, resolveLegalHref(`${doc}.md`) === route);
+  const pageFile = path.join(process.cwd(), 'app', route.slice(1), 'page.tsx');
+  const src = fs.existsSync(pageFile) ? fs.readFileSync(pageFile, 'utf8') : '';
+  check(`${route}: page exists, force-static, renders <LegalPage doc="${doc}" />`,
+    src.includes("export const dynamic = 'force-static';") && src.includes(`<LegalPage doc="${doc}" />`));
+}
+check('LegalPage still refuses unfinished text in production (rule untouched)',
+  renderer.includes("process.env.VERCEL_ENV === 'production' && hasUnfinishedMarkers(markdown)") && renderer.includes('notFound();'));
+check('the three new routes are NOT in GATE_PUBLIC_PATHS (they go behind "coming soon" if the launch flag is off)',
+  PLACEHOLDERS.every((f) => !GATE_PUBLIC_PATHS.includes(SEVEN_ROUTES[f])));
+
 // --- the site gate
 
 console.log(failed === 0 ? '\nALL PASSED' : `\n${failed} FAILED`);
