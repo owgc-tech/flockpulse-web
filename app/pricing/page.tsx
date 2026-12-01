@@ -5,7 +5,6 @@ import PublicFooter, { PUBLIC_FOOTER_LINKS } from '@/src/components/public/Publi
 import {
   ENTERPRISE,
   PRICING_FOOTNOTES,
-  PRICING_UNIT_NOTE,
   PUBLIC_PLANS,
   SUPPORT_EMAIL,
   TRIAL_NOTICE,
@@ -25,7 +24,6 @@ export default function Page() {
       <PublicHeader />
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-12">
         <h1 className="text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">Pricing</h1>
-        <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">{PRICING_UNIT_NOTE}</p>
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {PUBLIC_PLANS.map((p) => (

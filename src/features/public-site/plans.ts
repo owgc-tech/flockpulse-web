@@ -34,9 +34,6 @@ export function formatUsd(cents: number): string {
 export const TRIAL_NOTICE =
   'Your free trial lasts 30 days, with no card needed, and then your community becomes read-only. To continue, contact FlockPulse by email at support@flockpulse.ca.';
 
-// Shown above the plans (currency and unit); not one of the footnotes below.
-export const PRICING_UNIT_NOTE = 'Prices are in US dollars (USD) and are per community.';
-
 // WORKING TEXT (addendum to DIP-FP-282): Harvey may supply the final wording in the content swap.
 export const PRICING_FOOTNOTES: readonly string[] = [
   'Yearly = 2 months free. Prices exclude applicable taxes.',

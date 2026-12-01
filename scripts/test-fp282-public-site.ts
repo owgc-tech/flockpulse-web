@@ -8,8 +8,9 @@
  */
 import { readFileSync, existsSync } from 'node:fs';
 import {
-  ENTERPRISE, PRICING_FOOTNOTES, PRICING_UNIT_NOTE, PUBLIC_PLANS, SUPPORT_EMAIL, TRIAL_DAYS, TRIAL_NOTICE, formatUsd,
+  ENTERPRISE, PRICING_FOOTNOTES, PUBLIC_PLANS, SUPPORT_EMAIL, TRIAL_DAYS, TRIAL_NOTICE, formatUsd,
 } from '../src/features/public-site/plans';
+import * as plansModule from '../src/features/public-site/plans';
 import { billingNoticeFor } from '../src/features/billing/billing-notice';
 import {
   BILLING_LOCKED_MESSAGE, BILLING_READ_ONLY_MESSAGE, type BillingState,
@@ -59,7 +60,8 @@ check('SUPPORT_EMAIL', SUPPORT_EMAIL === 'support@flockpulse.ca');
 check('TRIAL_DAYS is 30', TRIAL_DAYS === 30);
 check('TRIAL_NOTICE is the final text',
   TRIAL_NOTICE === 'Your free trial lasts 30 days, with no card needed, and then your community becomes read-only. To continue, contact FlockPulse by email at support@flockpulse.ca.');
-check('PRICING_UNIT_NOTE says USD and per community', /USD/.test(PRICING_UNIT_NOTE) && /per community/.test(PRICING_UNIT_NOTE));
+// Addendum 3: the separate "USD, per community" note is gone; the pricing text is Harvey's section 3, nothing added.
+check('no separate unit note: PRICING_UNIT_NOTE is not exported any more', !('PRICING_UNIT_NOTE' in plansModule));
 check('PRICING_FOOTNOTES are exactly the six addendum texts', JSON.stringify(PRICING_FOOTNOTES) === JSON.stringify([
   'Yearly = 2 months free. Prices exclude applicable taxes.',
   'Every plan has every feature.',
@@ -69,7 +71,7 @@ check('PRICING_FOOTNOTES are exactly the six addendum texts', JSON.stringify(PRI
   'If you do not continue, we delete your data 90 days after the trial ends, after emailing you first.',
 ]));
 check('no footnote says "unlimited" (the addendum drops unlimited admins and leaders)', !PRICING_FOOTNOTES.some((f) => /unlimited/i.test(f)));
-check('no public phone number anywhere in the plan texts', !/\d{3}[-. )]\d{3}[-. ]\d{4}/.test(JSON.stringify([TRIAL_NOTICE, PRICING_FOOTNOTES, PRICING_UNIT_NOTE])));
+check('no public phone number anywhere in the plan texts', !/\d{3}[-. )]\d{3}[-. ]\d{4}/.test(JSON.stringify([TRIAL_NOTICE, PRICING_FOOTNOTES])));
 
 console.log('\n=== billingNoticeFor: state x role');
 const ROLES = ['ADMIN', 'LEADER', 'MEMBER'] as const;
@@ -171,6 +173,7 @@ const pricing = read('app/pricing/page.tsx');
 check('pricing: force-static, title "Pricing | FlockPulse"', pricing.includes("export const dynamic = 'force-static';") && pricing.includes("title: 'Pricing | FlockPulse'"));
 check('pricing: link to /register/founder and "Start your community"', pricing.includes('href="/register/founder"') && pricing.includes('Start your community'));
 check('pricing: TRIAL_NOTICE, footnotes, Enterprise, mailto', ['{TRIAL_NOTICE}', 'PRICING_FOOTNOTES.map', '{ENTERPRISE.text}', 'mailto:${SUPPORT_EMAIL}'].every((s) => pricing.includes(s)));
+check('pricing: no "USD" / "per community" note above the plans (addendum 3)', !/PRICING_UNIT_NOTE|US dollars|per community/.test(pricing));
 check('pricing: shows monthly and yearly for each plan', pricing.includes('formatUsd(p.monthlyCents)') && pricing.includes('formatUsd(p.yearlyCents)'));
 check('pricing: links to the six documents (list from the footer constant)', pricing.includes('PUBLIC_FOOTER_LINKS.map'));
 check('founder step 1 page shows TRIAL_NOTICE', read('app/register/founder/page.tsx').includes('{TRIAL_NOTICE}'));
