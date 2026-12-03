@@ -2,13 +2,13 @@
 
 import { useState, useTransition, useMemo } from 'react';
 import { getMemberProgressAction, recordManualCompletionAction } from './actions';
+import { memberDisplayName } from '@/src/features/members/memberDisplay';
 import type { CourseProgress } from '@/src/features/formation/formation-completion.service';
 
 interface Member {
   id: string;
   first_name: string | null;
   last_name: string | null;
-  email: string;
   role: string;
 }
 
@@ -21,11 +21,6 @@ interface Props {
   canRecord: boolean;
 }
 
-function memberDisplayName(m: Member) {
-  const name = [m.first_name, m.last_name].filter(Boolean).join(' ');
-  return name || m.email;
-}
-
 export default function FormationProgressBrowser({ members, tenantId, adminMemberId, token, canRecord }: Props) {
   const [search, setSearch] = useState('');
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
@@ -36,10 +31,7 @@ export default function FormationProgressBrowser({ members, tenantId, adminMembe
   const filteredMembers = useMemo(() => {
     const q = search.toLowerCase();
     if (!q) return members;
-    return members.filter(m =>
-      memberDisplayName(m).toLowerCase().includes(q) ||
-      m.email.toLowerCase().includes(q)
-    );
+    return members.filter(m => memberDisplayName(m).toLowerCase().includes(q));
   }, [members, search]);
 
   function handleSelectMember(memberId: string) {
@@ -84,7 +76,6 @@ export default function FormationProgressBrowser({ members, tenantId, adminMembe
               }`}
             >
               <span className="block font-medium">{memberDisplayName(m)}</span>
-              <span className="block text-xs opacity-60">{m.email}</span>
             </button>
           ))}
         </div>

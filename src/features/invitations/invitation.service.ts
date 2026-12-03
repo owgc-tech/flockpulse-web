@@ -5,6 +5,7 @@ import { getTenantSettings } from '@/src/features/tenant/service';
 import { sendEmail } from '@/src/lib/email/mailer';
 import type { InvitationDisplayRow } from './invitation.types';
 import type { InvitationRow } from './invitation.types';
+import { blankAcceptedInvitationEmail } from './invitationEmail';
 
 function serviceClient() {
   return createClient(
@@ -168,7 +169,8 @@ export async function inviteMember(
 }
 
 export async function listInvitations(tenantId: string): Promise<InvitationDisplayRow[]> {
-  return listInvitationsWithNames(tenantId);
+  // FP-293: an accepted invitation no longer shows the person's email.
+  return blankAcceptedInvitationEmail(await listInvitationsWithNames(tenantId));
 }
 
 export async function revokeInvitation(

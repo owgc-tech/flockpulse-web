@@ -1,12 +1,12 @@
 'use client';
 
 import { Fragment, useState, useTransition } from 'react';
+import { memberDisplayName } from '@/src/features/members/memberDisplay';
 
 interface MemberOption {
   id: string;
   first_name: string | null;
   last_name: string | null;
-  email: string;
 }
 
 interface AuditLogRow {
@@ -24,11 +24,6 @@ interface AuditLogRow {
 interface Props {
   members: MemberOption[];
   token: string;
-}
-
-function memberDisplayName(m: { first_name: string | null; last_name: string | null; email: string }) {
-  const name = [m.first_name, m.last_name].filter(Boolean).join(' ');
-  return name || m.email;
 }
 
 const inputClass =

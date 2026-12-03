@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAuth, requireRole, errorResponse } from '@/src/lib/auth/middleware';
 import { getTenantSettings, updateTenantSettings } from '@/src/features/tenant/service';
+import { shapeTenantSettingsForViewer } from '@/src/features/tenant/settingsShape';
 
 const requireAdmin = requireRole('ADMIN');
 
 export async function GET(req: NextRequest) {
   return withAuth(req, async (_, ctx) => {
     const settings = await getTenantSettings(ctx.tenantId);
-    return NextResponse.json({ data: settings });
+    // FP-293: non-Admin roles get only name, logo_url and the three RSVP nudge days.
+    return NextResponse.json({ data: shapeTenantSettingsForViewer(settings, ctx.role) });
   });
 }
 

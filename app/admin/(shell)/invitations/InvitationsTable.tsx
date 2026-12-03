@@ -117,7 +117,7 @@ export default function InvitationsTable({ initialInvitations, token, tenantName
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {visible.map(inv => (
                 <tr key={inv.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-900">
-                  <td className="px-4 py-3 text-zinc-900 dark:text-zinc-100">{inv.email}</td>
+                  <td className="px-4 py-3 text-zinc-900 dark:text-zinc-100">{inv.status === 'ACCEPTED' ? 'Joined' : inv.email}</td>
                   <td className="px-4 py-3 text-zinc-700 dark:text-zinc-300">{inv.role_display_name}</td>
                   <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">{inv.group_name ?? '—'}</td>
                   <td className="px-4 py-3">

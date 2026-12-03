@@ -196,7 +196,7 @@ export async function getMyAssignedMembers(tenantId: string, leaderMemberId: str
       id,
       member_id,
       members!assignments_member_id_fkey${activeOnly ? '!inner' : ''} (
-        id, email, first_name, last_name, role
+        id, first_name, last_name, role
       )
     `)
     .eq('tenant_id', tenantId)
@@ -225,7 +225,7 @@ export async function getGroupMembers(groupId: string, tenantId: string, activeO
       id,
       member_id,
       members!assignments_member_id_fkey${activeOnly ? '!inner' : ''} (
-        id, email, first_name, last_name, role
+        id, first_name, last_name, role
       )
     `)
     .eq('tenant_id', tenantId)
