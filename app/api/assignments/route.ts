@@ -60,6 +60,10 @@ export const POST = (req: NextRequest) =>
       if ((err as { code?: string }).code === 'DUPLICATE_ASSIGNMENT') {
         return errorResponse('DUPLICATE_ASSIGNMENT', (err as Error).message, 409);
       }
+      // FP-292: member, leader or group not in the caller's tenant → same 404 as "does not exist".
+      if ((err as { code?: string }).code === 'NOT_FOUND') {
+        return errorResponse('NOT_FOUND', (err as Error).message, 404);
+      }
       throw err;
     }
   }));

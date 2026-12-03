@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Role } from '@/src/lib/auth/middleware';
+import { memberScopeFor } from './memberScope';
 import type { PendingConfirmationRow, SubmitConfirmationInput, ConfirmationResult } from './confirmation.types';
 import {
   getAssignedMemberIds,
@@ -33,13 +34,15 @@ export async function listPendingConfirmations(
   callerId: string,
   callerRole: Role
 ): Promise<PendingConfirmationRow[]> {
-  // ADMIN sees all pending confirmations tenant-wide; LEADER sees only assigned members.
+  // Admin tier sees all pending confirmations tenant-wide; every other role that can
+  // reach this route (LEADER and PASTORAL_LEADER, same rank) sees only assigned members.
+  // FP-291: rank-based and fail-closed (memberScopeFor), not a literal role check.
   let memberIdFilter: string[] | null = null;
 
-  if (callerRole === 'LEADER') {
+  if (memberScopeFor(callerRole) === 'ASSIGNED_ONLY') {
     memberIdFilter = await getAssignedMemberIds(tenantId, callerId);
   }
-  // ADMIN: memberIdFilter stays null → no filter applied
+  // Admin tier: memberIdFilter stays null → no filter applied
 
   return getPendingConfirmations(tenantId, memberIdFilter, callerId);
 }
@@ -64,9 +67,10 @@ export async function submitConfirmation(
     throw serviceError('FORBIDDEN_SCOPE', 'You cannot confirm your own self-report');
   }
 
-  // Step 2: Leader scope check — Leader can only confirm for assigned members.
-  // Admin bypasses per additive RBAC (Section 4, Rule 3).
-  if (callerRole === 'LEADER') {
+  // Step 2: Leader scope check — LEADER and PASTORAL_LEADER can only confirm for
+  // assigned members. Admin tier bypasses per additive RBAC (Section 4, Rule 3).
+  // FP-291: rank-based and fail-closed (memberScopeFor), not a literal role check.
+  if (memberScopeFor(callerRole) === 'ASSIGNED_ONLY') {
     const assignedIds = await getAssignedMemberIds(tenantId, callerId);
     if (!assignedIds.includes(selfReport.member_id)) {
       throw serviceError('FORBIDDEN_SCOPE', 'This member is not assigned to you');
