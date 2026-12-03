@@ -40,7 +40,7 @@ export default async function GroupEditPage({ params }: { params: Promise<{ id: 
         <GroupEditForm
           token={token}
           group={group}
-          groupMembers={groupMembers as unknown as Array<{ assignment_id: string; id: string; first_name: string; last_name: string; email: string }>}
+          groupMembers={groupMembers as unknown as Array<{ assignment_id: string; id: string; first_name: string; last_name: string }>}
           allMembers={allMembers as unknown as Array<{ id: string; first_name: string; last_name: string }>}
         />
       </div>

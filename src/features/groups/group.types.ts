@@ -12,7 +12,6 @@ export interface GroupRow {
 export interface GroupMemberRow {
   assignment_id: string;
   id: string;
-  email: string;
   first_name: string;
   last_name: string;
   // DIP-FP-113-web: kept in sync with src/lib/auth/middleware.ts's Role type.

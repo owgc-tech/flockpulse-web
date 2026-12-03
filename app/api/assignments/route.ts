@@ -10,7 +10,8 @@ import {
 
 const requireAdmin = requireRole('ADMIN');
 
-// GET /api/assignments — all tenant assignments, open to any authenticated role (unchanged).
+// GET /api/assignments — all tenant assignments, Admin only (FP-293: it used to be open to any
+// authenticated role, which exposed who leads whom).
 // GET /api/assignments?leaderMemberId=... — Admin only (FP-73/FP-74): who's currently
 // assigned to an arbitrary leader, backing the Bulk Reassign screen and the
 // blocked-deactivation UI. Gated separately from the base GET, which returns everything to
@@ -26,10 +27,10 @@ export async function GET(req: NextRequest) {
     }));
   }
 
-  return withAuth(req, async (_, ctx) => {
+  return withAuth(req, requireAdmin(async (_, ctx) => {
     const assignments = await listAssignments(ctx.tenantId);
     return NextResponse.json({ data: assignments });
-  });
+  }));
 }
 
 export const POST = (req: NextRequest) =>

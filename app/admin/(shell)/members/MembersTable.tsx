@@ -21,7 +21,6 @@ export default function MembersTable({ members }: Props) {
             <thead>
               <tr className="border-b border-zinc-100 dark:border-zinc-800">
                 <th className="px-4 py-3 text-left font-medium text-zinc-500 dark:text-zinc-400">Name</th>
-                <th className="px-4 py-3 text-left font-medium text-zinc-500 dark:text-zinc-400">Email</th>
                 <th className="px-4 py-3 text-left font-medium text-zinc-500 dark:text-zinc-400">Role</th>
                 <th className="px-4 py-3 text-left font-medium text-zinc-500 dark:text-zinc-400">Status</th>
               </tr>
@@ -34,7 +33,6 @@ export default function MembersTable({ members }: Props) {
                   className="cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-900"
                 >
                   <td className="px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">{m.first_name} {m.last_name}</td>
-                  <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">{m.email}</td>
                   <td className="px-4 py-3 text-zinc-700 dark:text-zinc-300">{m.role_display_name}</td>
                   <td className="px-4 py-3">
                     <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { filterByLocalDate } from '@/src/lib/dateFilter';
+import { memberDisplayName } from '@/src/features/members/memberDisplay';
 
 interface Option {
   id: string;
@@ -18,7 +19,6 @@ interface MemberOption {
   id: string;
   first_name: string | null;
   last_name: string | null;
-  email: string;
 }
 
 interface EventTypeOption {
@@ -77,11 +77,6 @@ interface Props {
   members: MemberOption[];
   eventTypes: EventTypeOption[];
   token: string;
-}
-
-function memberDisplayName(m: { first_name: string | null; last_name: string | null; email: string }) {
-  const name = [m.first_name, m.last_name].filter(Boolean).join(' ');
-  return name || m.email;
 }
 
 const STATUS_LABEL: Record<AttendanceReportStatus, string> = {

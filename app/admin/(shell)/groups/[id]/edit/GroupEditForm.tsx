@@ -9,7 +9,6 @@ interface GroupMember {
   id: string;
   first_name: string;
   last_name: string;
-  email: string;
 }
 
 interface MemberOption {
@@ -213,7 +212,6 @@ export default function GroupEditForm({ token, group, groupMembers, allMembers }
             <thead>
               <tr className="border-b border-zinc-100 dark:border-zinc-800">
                 <th className="px-2 py-2 text-left font-medium text-zinc-500 dark:text-zinc-400">Member</th>
-                <th className="px-2 py-2 text-left font-medium text-zinc-500 dark:text-zinc-400">Email</th>
                 <th className="px-2 py-2"></th>
               </tr>
             </thead>
@@ -221,7 +219,6 @@ export default function GroupEditForm({ token, group, groupMembers, allMembers }
               {groupMembers.map(m => (
                 <tr key={m.assignment_id}>
                   <td className="px-2 py-2 text-zinc-900 dark:text-zinc-100">{m.first_name} {m.last_name}</td>
-                  <td className="px-2 py-2 text-zinc-500 dark:text-zinc-400">{m.email}</td>
                   <td className="px-2 py-2 text-right">
                     <button
                       onClick={() => handleRemoveMember(m.assignment_id)}

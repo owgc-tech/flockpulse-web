@@ -24,7 +24,6 @@ export default function MemberEditForm({ token, member, members, currentLeaderMe
 
   const [firstName, setFirstName] = useState(member.first_name);
   const [lastName, setLastName] = useState(member.last_name);
-  const [email, setEmail] = useState(member.email);
   const [roleCatalogEntryId, setRoleCatalogEntryId] = useState(
     member.role_catalog_entry_id ?? roleCatalog[0]?.id ?? ''
   );
@@ -49,7 +48,7 @@ export default function MemberEditForm({ token, member, members, currentLeaderMe
       const patchRes = await fetch(`/api/members?id=${member.id}`, {
         method: 'PATCH',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ firstName, lastName, email, roleCatalogEntryId }),
+        body: JSON.stringify({ firstName, lastName, roleCatalogEntryId }),
       });
       const patchBody = await patchRes.json().catch(() => ({}));
       if (!patchRes.ok) {
@@ -161,11 +160,6 @@ export default function MemberEditForm({ token, member, members, currentLeaderMe
             <label className={labelClass}>Last name</label>
             <input className={inputClass} value={lastName} onChange={e => setLastName(e.target.value)} required />
           </div>
-        </div>
-
-        <div className={fieldClass}>
-          <label className={labelClass}>Email</label>
-          <input type="email" className={inputClass} value={email} onChange={e => setEmail(e.target.value)} required />
         </div>
 
         <div className={fieldClass}>

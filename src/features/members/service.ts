@@ -62,7 +62,6 @@ export interface CreateMemberInput {
 export interface UpdateMemberInput {
   firstName?: string;
   lastName?: string;
-  email?: string;
   role?: MemberRoleValue;
   // DIP-FP-192-web: when provided, the caller (app/api/members/route.ts) has
   // already resolved `role` from this entry's tier server-side — see
@@ -70,13 +69,17 @@ export interface UpdateMemberInput {
   roleCatalogEntryId?: string;
 }
 
+// FP-293: member emails are never selected here (the app shows names only), and user_id is
+// not selected either (no reader of it on these results). The Invitations page is the one
+// place an email is shown.
+//
 // includeDeleted defaults to false for existing callers (event target/food-assignment
 // pickers etc., which should only ever offer active members). FP-69's Member List needs
 // both active and deactivated members to display a status column, so it passes true.
 export async function listMembers(tenantId: string, includeDeleted = false) {
   let q = serviceClient()
     .from('members')
-    .select('id, user_id, email, first_name, last_name, role, role_catalog_entry_id, deleted_at, created_at')
+    .select('id, first_name, last_name, role, role_catalog_entry_id, deleted_at, created_at')
     .eq('tenant_id', tenantId)
     .order('created_at', { ascending: true });
 
@@ -96,7 +99,7 @@ export async function listMembers(tenantId: string, includeDeleted = false) {
 export async function getMemberById(id: string, tenantId: string) {
   const { data, error } = await serviceClient()
     .from('members')
-    .select('id, user_id, email, first_name, last_name, role, role_catalog_entry_id, deleted_at, created_at')
+    .select('id, first_name, last_name, role, role_catalog_entry_id, deleted_at, created_at')
     .eq('id', id)
     .eq('tenant_id', tenantId)
     .single();
@@ -148,7 +151,6 @@ export async function updateMember(id: string, tenantId: string, input: UpdateMe
   const update: Record<string, unknown> = {};
   if (input.firstName !== undefined) update.first_name = input.firstName;
   if (input.lastName !== undefined) update.last_name = input.lastName;
-  if (input.email !== undefined) update.email = input.email;
 
   // DIP-FP-192-web: roleCatalogEntryId is the new normal path — the server
   // (not the client) derives the generic tier `role` value from the entry's
@@ -172,7 +174,7 @@ export async function updateMember(id: string, tenantId: string, input: UpdateMe
     .eq('id', id)
     .eq('tenant_id', tenantId)
     .is('deleted_at', null)
-    .select('id, user_id, email, first_name, last_name, role, role_catalog_entry_id')
+    .select('id, user_id, first_name, last_name, role, role_catalog_entry_id')
     .single();
 
   // PGRST116 = PostgREST "no rows returned" for .single() — a nonexistent id, a foreign-tenant
