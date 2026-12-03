@@ -1,7 +1,7 @@
 # FlockPulse Data Processing Agreement
 
 **Version:** 1.0
-**Effective date:** the day this version is published on flockpulse.ca
+**Effective date:** 2026-12-06
 **Last updated:** 2026-11-30
 
 ## Summary

@@ -1,6 +1,6 @@
 # FlockPulse Terms of Service
 
-**Effective date:** the day this version is published on flockpulse.ca
+**Effective date:** 2026-12-06
 **Last updated:** 2026-11-30
 
 If you used FlockPulse before that day, the changes in this version take effect 30 days after we email the notice to your Community Administrators. Until then, the earlier version applies to you.
