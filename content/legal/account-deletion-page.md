@@ -1,7 +1,7 @@
 # Delete your FlockPulse account
 
 **FlockPulse** is operated by Joseph Punzalan, a sole proprietor in Ontario, Canada.
-**Effective date:** the day this version is published on flockpulse.ca
+**Effective date:** 2026-12-06
 **Last updated:** 2026-11-30
 
 You can delete your FlockPulse account and the information tied to it. You do not need the app installed to ask. Deleting is permanent. There is no undo, and you cannot reactivate the account. If you come back later, you join as a new Member.

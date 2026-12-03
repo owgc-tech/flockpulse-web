@@ -145,8 +145,8 @@ if (!fs.existsSync(path.join(BUILT, 'privacy.html'))) {
 
 // --- FP-249 go-live: final text, no unfinished markers, exact date lines, cross-links
 // FP-287: Harvey's wording: the real effective date is put in at release (a small docs-only change), so the
-// effective-date line is a sentence for now. Version 1.0 on the three new documents.
-const EFFECTIVE = '**Effective date:** the day this version is published on flockpulse.ca';
+// effective-date line carries the real release date (FP-302). Version 1.0 on the three new documents.
+const EFFECTIVE = '**Effective date:** 2026-12-06';
 const UPDATED = '**Last updated:** 2026-11-30';
 const DATE_LINES: Record<(typeof FILES)[number], string[]> = {
   'privacy-policy': [EFFECTIVE, UPDATED],
@@ -205,13 +205,13 @@ check('the three new routes are NOT in GATE_PUBLIC_PATHS (they go behind "coming
 
 // (a) the seven files equal the hashes in the DIP (file read as is, nothing normalized)
 const SHA256: Record<(typeof FILES)[number], string> = {
-  'account-deletion-page': 'f8eb660f7f777e6f96836bd4f744aa97f2ca57c6ba676ac4b063824072ba815d',
-  'data-processing-agreement': '38462d13eef3eee74dd6a6029605880bbfd701707d411dc3235e7726701708bf',
-  'privacy-policy': '9d77e4a752d8fb4aada054d180df4b414c0d52b9d69d3614ba79d230fa938726',
-  'sub-processors': '48e3aca8ef01172b6555dbbbee8b8d9c7927a67ccc33d1e57369986a1f67028d',
-  'subscription-agreement': '3734e90dadabbab3b0242bd425ff987a6fced71f334e3c9506596aa42993619d',
-  'support-page': 'd5274d61903b24d117f0501fec9203fd87b219e771b333b76bf49185cde70cd7',
-  'terms-of-service': '40f6be132ce6aba0001bb94cda8e45add90f0eeffce4ee59df07996f806b7cac',
+  'account-deletion-page': 'dca1af6d5a3ab227eea2cf1990b289a1368e70ff79432977cceaaf37b3593aac',
+  'data-processing-agreement': '65aa003261c883e51be4c83d4a5bc30ae3f043675f30af6141edbea93b908b40',
+  'privacy-policy': '734283e41ea506ee752e57e11c90249cf45d7dd2010186977d5ab1dcacb98e57',
+  'sub-processors': '81acbe553b36be36f39229d7436d6e2eba9b82fe1393544272a0c3226b9a8488',
+  'subscription-agreement': '3e33e1f768fe233222193df50fd9efc68751ab84ea96960535b12907d2546ee5',
+  'support-page': 'dc395b33ce1d6303212a844b62f7bcba2551b18108c85248401ec47929256966',
+  'terms-of-service': '554ed57a0e699c126d65d680d3e9f6c7302659fd9a84c5522c69780f77bd2329',
 };
 for (const f of FILES) {
   const bytes = fs.readFileSync(path.join(process.cwd(), 'content', 'legal', `${f}.md`));
