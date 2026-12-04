@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useState } from 'react';
 import { loginAction, type LoginState } from './actions';
+import PasswordInput from '@/src/components/PasswordInput';
 
 const initialState: LoginState = {};
 
@@ -40,7 +41,7 @@ export default function LoginForm() {
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="password" className={labelClass}>Password</label>
-        <input id="password" name="password" type="password" required autoComplete="current-password" className={inputClass} />
+        <PasswordInput id="password" name="password" required autoComplete="current-password" className={inputClass} />
       </div>
 
       <button
