@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { createSupabaseBrowserClient } from '@/src/lib/supabase/browser';
+import PasswordInput from '@/src/components/PasswordInput';
 
 // DIP-FP-186-web: calls Supabase Auth's client-side updateUser({ password })
 // directly against the caller's own browser session — the same
@@ -58,9 +59,8 @@ export default function ChangePasswordForm() {
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
       <div className="flex flex-col gap-1.5">
         <label htmlFor="new-password" className={labelClass}>New password</label>
-        <input
+        <PasswordInput
           id="new-password"
-          type="password"
           required
           minLength={8}
           autoComplete="new-password"
@@ -72,9 +72,8 @@ export default function ChangePasswordForm() {
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="confirm-password" className={labelClass}>Confirm new password</label>
-        <input
+        <PasswordInput
           id="confirm-password"
-          type="password"
           required
           minLength={8}
           autoComplete="new-password"
