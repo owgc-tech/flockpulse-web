@@ -33,7 +33,7 @@ check('input keeps required', input.includes('required'));
 check('input keeps minLength', input.includes('minLength="8"') || input.includes('minlength="8"'));
 check('input keeps autoComplete', input.includes('autoComplete="new-password"') || input.includes('autocomplete="new-password"'));
 check('input keeps value', input.includes('value="abc123"'));
-check('input keeps className', input.includes('class="x-class"'));
+check('input keeps className and adds w-full', input.includes('class="w-full x-class"'), input);
 check('input has paddingRight 2.5rem inline', /padding-right:\s*2\.5rem/.test(input), input);
 check('exactly one input and one button', (html.match(/<input\b/g) ?? []).length === 1 && (html.match(/<button\b/g) ?? []).length === 1);
 check('button is type="button" (never submits)', button.includes('type="button"'), button);
@@ -44,6 +44,8 @@ check('icon is aria-hidden and not focusable', svg.includes('aria-hidden="true"'
 check('button comes right after the input', html.indexOf('<button') > html.indexOf('<input'));
 check('the password value is not written to any data- attribute', !/data-[a-z-]+="[^"]*abc123/.test(html));
 
+const noClass = renderToStaticMarkup(createElement(PasswordInput, { id: 'n' }));
+check('no className given: input still has w-full', /<input\b[^>]*class="w-full"/.test(noClass), noClass);
 const noId = renderToStaticMarkup(createElement(PasswordInput, { name: 'p' }));
 check('no id given: no aria-controls', !/aria-controls/.test(noId));
 const dis = renderToStaticMarkup(createElement(PasswordInput, { id: 'd', disabled: true }));

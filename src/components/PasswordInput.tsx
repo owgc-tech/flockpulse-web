@@ -8,7 +8,7 @@ import { useState, type ComponentPropsWithRef } from 'react';
 // value is kept. The value is never copied into state, logged or written to an attribute here.
 export type PasswordInputProps = Omit<ComponentPropsWithRef<'input'>, 'type'>;
 
-export default function PasswordInput({ style, disabled, ...inputProps }: PasswordInputProps) {
+export default function PasswordInput({ style, disabled, className, ...inputProps }: PasswordInputProps) {
   const [visible, setVisible] = useState(false);
 
   return (
@@ -16,6 +16,7 @@ export default function PasswordInput({ style, disabled, ...inputProps }: Passwo
       <input
         {...inputProps}
         disabled={disabled}
+        className={['w-full', className].filter(Boolean).join(' ')}
         type={visible ? 'text' : 'password'}
         style={{ ...style, paddingRight: '2.5rem' }}
       />
