@@ -1,40 +1,53 @@
 # FlockPulse Terms of Service
 
-**Effective date:** 2026-11-21
-**Last updated:** 2026-11-23
+**Effective date:** 2026-12-06
+**Last updated:** 2026-11-30
+
+If you used FlockPulse before that day, the changes in this version take effect 30 days after we email the notice to your Community Administrators. Until then, the earlier version applies to you.
 
 ## Summary
 
-These Terms are the rules for using FlockPulse. FlockPulse helps a Community (such as a club, a non-profit, a faith community or an alumni group) run its events, attendance, programs and tasks. You can only join a Community by invitation, and you must be 18 or older. Your Community decides what it collects about its Members, and Community Administrators have extra duties (section 10). We do not promise that FlockPulse will always be available or error-free, and our responsibility to you is limited as far as the law allows (section 14). You can delete your account once you have handed over anything that blocks it. Our [Privacy Policy](privacy-policy.md) explains how we handle personal information. FlockPulse is currently offered only to organizations based outside Quebec.
+These Terms are the rules for using FlockPulse. FlockPulse helps a Community (such as a club, a non-profit, a faith community or an alumni group) run its events, attendance, programs and tasks. A Community can sign up on our website for a 30-day free trial. People can join a Community only by invitation, and you must be 18 or older. Members never pay. A Community's plan and fees are in the [Subscription Agreement](subscription-agreement.md), and the [Data Processing Agreement](data-processing-agreement.md) covers how we handle Member information for the Community. Your Community decides what it collects about its Members, and Community Administrators have extra duties (section 10). We do not promise that FlockPulse will always be available or error-free, and our responsibility to you is limited as far as the law allows (section 14). You can delete your account once you have handed over anything that blocks it. Our [Privacy Policy](privacy-policy.md) explains how we handle personal information. FlockPulse is currently offered only to organizations based in Canada (outside Quebec) and the United States.
 
 ## 1. About these Terms
 
-**1.1 Who we are.** FlockPulse is operated by Joseph Punzalan, a sole proprietor in Ontario, Canada. (A sole proprietor is a person who runs a business under their own name, without a company.)
+**1.1 Who we are.** FlockPulse is operated by the FlockPulse Operator. Today that is Joseph Punzalan, a sole proprietor in Ontario, Canada. (A sole proprietor is a person who runs a business without a company.) We may transfer FlockPulse to a company (section 17).
 
-**1.2 Who these Terms apply to.** They apply to everyone who uses the Service: Members, Leaders and Community Administrators. A Community Administrator also accepts these Terms for the Community (section 10).
+**1.2 Who these Terms apply to.** They are an agreement between you and the FlockPulse Operator. They apply to everyone who uses the Service: Members, Leaders and Community Administrators. A Community Administrator also accepts these Terms for the Community (section 10).
 
-**1.3 How you accept.** You accept these Terms when you tick the box at registration, when you accept them on the one-time screen we show existing Members, Leaders and Community Administrators, or when you keep using the Service after we show them to you. We keep a record of which version you accepted, that you confirmed you are 18 or older, and when.
+**1.3 How you accept.** You accept these Terms when you tick the box at registration, when you accept them on the one-time screen we show existing Members, Leaders and Community Administrators, or when you keep using the Service after we show them to you. We keep a record of which version you accepted, that you confirmed you are 18 or older, and when. The person who starts a Community also ticks a box to accept the Subscription Agreement and the Data Processing Agreement for the Community. Invited Members do not accept those two agreements.
 
-**1.4 What else applies.** These Terms and our [Privacy Policy](privacy-policy.md) apply to everyone. If we sign a separate written agreement with a Community (for example, a data processing agreement), that agreement also applies to the Community. If it conflicts with these Terms, the written agreement wins for that Community.
+**1.4 What else applies.** These Terms and our [Privacy Policy](privacy-policy.md) apply to everyone. A Community is also bound by the agreements it accepts online or signs with us, such as the Subscription Agreement and the Data Processing Agreement. If these documents conflict, this is the order for that Community:
+
+1. an accepted Enterprise order form, for what it expressly says;
+2. the Data Processing Agreement, for personal information;
+3. a Plan Confirmation, only for plan, price, billing period and payment method;
+4. the Subscription Agreement;
+5. these Terms.
+
+An order form cannot reduce privacy protection unless it says so clearly.
 
 **1.5 Key words.**
 
-- **"FlockPulse," "we" and "us"** mean the FlockPulse service and the person who operates it.
-- **"Service"** means the FlockPulse web app, the FlockPulse mobile apps for iOS and Android, and the website at flockpulse.ca.
+- **"FlockPulse Operator," "we" and "us"** mean the person or company that operates FlockPulse.
+- **"FlockPulse"** and **"Service"** mean the FlockPulse web app, the FlockPulse mobile apps for iOS and Android, and the website at flockpulse.ca.
 - **"Community"** means an organization that has its own private space in FlockPulse.
+- **"Owner"** means the founding Community Administrator, or the Community Administrator who has since received that role. The Owner acts for the Community on its plan.
 - **"Community Administrator"** means a person who runs a Community's space.
 - **"Leader"** means a Member who leads other Members and confirms their attendance.
-- **"Member"** means a person invited into a Community.
+- **"Member"** means a person who belongs to a Community in FlockPulse.
+- **"Subscription Agreement"** means the [agreement](subscription-agreement.md) about a Community's trial, plan, payment, cancellation and data.
+- **"Data Processing Agreement"** means the [agreement](data-processing-agreement.md) about how we handle Member information for a Community.
 - **"Content"** means anything that you or your Community put into the Service. Examples are profile details, RSVPs, reasons, comments, announcements, event descriptions, page text, invitation text and logos.
 - **"You"** means anyone who uses the Service.
 
 ## 2. Who can use FlockPulse
 
-**2.1 By invitation only.** You can only join a Community if it invites you. We set up new Communities by hand. There is no public sign-up.
+**2.1 Joining.** A person can register a new Community on our website and start a 30-day free trial. After that, you can only join a Community if it invites you.
 
 **2.2 Adults only.** You must be 18 or older. When you register, you must tick a box to confirm that you are 18 or older. Existing Members, Leaders and Community Administrators confirm it on a one-time screen. This is your own confirmation. It is not proof of your age, we do not ask for your birthdate or any proof, and we cannot check your age. If you are under 18, do not use FlockPulse. If we learn that someone under 18 has an account, we will remove it.
 
-**2.3 Outside Quebec.** For now, FlockPulse is offered only to organizations based outside the province of Quebec. A Community based in Quebec may not use it.
+**2.3 Where we offer it.** For now, FlockPulse is offered only to organizations based in Canada (outside the province of Quebec) and the United States. A Community based in Quebec may not use it.
 
 ## 3. Your account
 
@@ -43,7 +56,8 @@ These Terms are the rules for using FlockPulse. FlockPulse helps a Community (su
 - Set up and use the two-step login (an authenticator app). The mobile app requires it for all accounts. The web admin area requires it for Leaders and Community Administrators.
 - Tell us right away at support@flockpulse.ca if you think someone else used your account.
 - You are responsible for what happens under your account, unless we caused the problem.
-- You can delete your account whenever you like, once you have handed over anything that blocks it. That means active Members you lead, active groups you own and upcoming events you own. If you are the only Community Administrator, you must first make another Member an Administrator, or ask us to close the Community. Section 10 of the [Privacy Policy](privacy-policy.md) explains how, and what stays afterwards.
+- You can delete your account whenever you like, once you have handed over anything that blocks it. That means active Members you lead, active groups you own and upcoming events you own. If you are the only Community Administrator, you must first make another Member an Administrator, or the Community must be closed. Section 10 of the [Privacy Policy](privacy-policy.md) explains how, and what stays afterwards.
+- A Community can become read-only or locked (Subscription Agreement section 5). If the app does not let you delete your account then, email support@flockpulse.ca and we will handle it.
 
 ## 4. The Service and changes
 
@@ -61,6 +75,7 @@ You must not use FlockPulse to:
 
 - break the law or someone else's rights;
 - post Content that is threatening, harassing, hateful, defamatory, or sexually explicit, or that exploits or endangers anyone, especially a child;
+- post abusive comments in event feedback;
 - collect or post other people's private information when you have no right to;
 - pretend to be someone else, or mislead people;
 - try to see another Community's data, or another person's account;
@@ -101,16 +116,14 @@ If you find a security problem, tell us at support@flockpulse.ca. Please do not 
 
 ## 8. Emails and notifications
 
-- We send invitations for Communities, password-reset emails and, when needed, important service notices (for example, changes to these Terms). These are not marketing.
+- We send invitations for Communities, password-reset emails and, when needed, important service notices (for example, changes to these Terms, or notices about a Community's trial, plan or data). These are not marketing.
 - We do not send marketing emails. If that ever changes, we will ask for your consent first, and you will be able to unsubscribe.
 - A Community Administrator writes the invitation email. We send it as written. The Community is responsible for what it says and for having a reason to invite each person.
 - Event reminders are made on your phone. You can turn them off in your phone settings. A reminder can show an event name on your lock screen.
 
 ## 9. Fees
 
-- Today, FlockPulse is free for Communities. Members never pay.
-- In future, the Community will pay, not its Members. Prices will be set in bands by Community, in US dollars, and billing will happen on the web. The mobile app will show no prices.
-- Before we charge a Community, we will give Community Administrators at least 30 days' notice. We will not charge a Community that has not agreed. Billing details, taxes, renewals, cancellation and refunds will be set out then, in updated Terms or a written agreement.
+Members never pay. A Community's fees and billing terms are in the [Subscription Agreement](subscription-agreement.md). We will not charge a Community that has not agreed to pay. There is no refund, except within 14 days of a Community's first payment and in the other cases the Subscription Agreement gives (section 10). This does not take away any refund the law requires.
 
 ## 10. Extra terms for Community Administrators
 
@@ -118,7 +131,7 @@ These terms apply to anyone who sets up or runs a Community's space.
 
 **10.1 Authority.** By accepting these Terms for a Community, you say that you have the authority to bind the Community. If the Community is not a registered organization (for example, it is an informal group), you accept these Terms for yourself and for the group, and you are responsible for the Community's duties.
 
-**10.2 The Community is our customer.** The Community decides why it collects information about its Members and how it uses it. For that information, FlockPulse is the Community's service provider. We handle it on the Community's behalf, following the Community's instructions given through the Service and these Terms. Section 2 of the [Privacy Policy](privacy-policy.md) explains this.
+**10.2 The Community is our customer.** The Community decides why it collects information about its Members and how it uses it. For that information, we are the Community's service provider. We handle it on the Community's behalf, following the Community's instructions given through the Service, these Terms and the Data Processing Agreement. Section 2 of the [Privacy Policy](privacy-policy.md) explains this.
 
 **10.3 What the Community is responsible for.** The Community must:
 
@@ -138,8 +151,8 @@ These terms apply to anyone who sets up or runs a Community's space.
 
 - We keep each Community's data separate from every other Community's.
 - We use the security measures described in section 12 of the Privacy Policy.
-- If a privacy breach affects the Community's data, we will tell the Community Administrator without undue delay.
-- If the Community leaves, we will export its data on request and delete it as described in section 10 of the Privacy Policy.
+- If a privacy breach affects the Community's data, we will tell the Owner within 72 hours after we find out.
+- If the Community leaves, we handle its data, including a copy on request and deletion after 90 days, as the Subscription Agreement and the Data Processing Agreement say.
 
 **10.5 Claims about the Community.** The Community will cover our reasonable legal costs and any damages we have to pay, if a third party makes a claim against us that comes from:
 
@@ -149,28 +162,27 @@ These terms apply to anyone who sets up or runs a Community's space.
 
 We will tell the Community promptly. We will let it help with the defence. We will not settle the claim without its agreement, which it must not unreasonably refuse.
 
-**10.6 Leaving.** A Community can stop using FlockPulse at any time by emailing support@flockpulse.ca.
+**10.6 Leaving.** The Owner can cancel at any time by emailing support@flockpulse.ca from the Owner's account address. Section 10 of the Subscription Agreement explains cancelling and refunds.
 
 ## 11. Privacy and data protection
 
-Our [Privacy Policy](privacy-policy.md) explains what personal information we collect, who can see it, where it is kept, how long we keep it, and your rights. It is part of these Terms. If the Policy and these Terms disagree about personal information, the Policy wins.
+Our [Privacy Policy](privacy-policy.md) explains what personal information we collect, who can see it, where it is kept, how long we keep it, and your rights. It is part of these Terms. If the Policy and these Terms disagree about personal information, the Policy wins. The [Data Processing Agreement](data-processing-agreement.md) applies between us and each Community. It does not reduce the protection the Privacy Policy gives to people.
 
 ## 12. Ending your use
 
-**12.1 By you.** A Member can delete their account once they have handed over anything that blocks it (section 3), and a Community Administrator can remove a Member. A Community can stop using FlockPulse at any time (section 10.6).
+**12.1 By you.** A Member can delete their account once they have handed over anything that blocks it (section 3), and a Community Administrator can remove a Member. The Owner can cancel for the Community (section 10.6).
 
 **12.2 By us.** We may suspend or end an account or a Community if:
 
 - there is a serious or repeated breach of these Terms;
-- continuing puts the Service, other people or other Communities at risk;
-- the law requires it;
-- fees apply and are not paid (once billing starts).
+- continuing puts the Service, other people or other Communities at risk; or
+- the law requires it.
 
-When we reasonably can, we will tell you why and give you a chance to fix a problem that can be fixed. We may act straight away when it is urgent or unsafe.
+When we reasonably can, we will tell you why and give you a chance to fix a problem that can be fixed. We may act straight away when it is urgent or unsafe. If a trial ends or fees are not paid, sections 4, 8 and 12 of the Subscription Agreement apply.
 
-**12.3 If we stop offering FlockPulse.** We will give Community Administrators at least 30 days' notice, unless the law or safety requires us to act faster. We will export a Community's data on request.
+**12.3 If we stop offering FlockPulse.** We will give Community Administrators at least 30 days' notice, unless the law or safety requires us to act faster. We will send a copy of a Community's data on request. Section 11.2 of the Subscription Agreement covers refunds.
 
-**12.4 After it ends.** Your right to use the Service ends. What happens to data is set out in section 10 of the [Privacy Policy](privacy-policy.md). Sections that are meant to continue after the end of these Terms still apply. These include ownership, disclaimers, limits on responsibility, claims about the Community, and governing law.
+**12.4 After it ends.** Your right to use the Service ends. What happens to data is set out in section 13 of the Subscription Agreement, the Data Processing Agreement and section 10 of the [Privacy Policy](privacy-policy.md). Sections that are meant to continue after the end of these Terms still apply. These include ownership, disclaimers, limits on responsibility, claims about the Community, and governing law.
 
 ## 13. Disclaimers
 
@@ -186,7 +198,7 @@ When we reasonably can, we will tell you why and give you a chance to fix a prob
 
 **14.1 No indirect losses.** To the extent the law allows, we are not responsible for indirect, special, incidental, consequential or punitive damages. We are also not responsible for lost profits, revenue, goodwill or data.
 
-**14.2 A cap.** To the extent the law allows, our total responsibility for all claims about the Service or these Terms is limited to the greater of:
+**14.2 A cap.** To the extent the law allows, our total responsibility for all claims about the Service, these Terms, the Subscription Agreement and the Data Processing Agreement, all together, is limited to the greater of:
 
 - the fees the Community paid us in the 12 months before the claim arose; and
 - CAD $100.
@@ -197,11 +209,11 @@ When we reasonably can, we will tell you why and give you a chance to fix a prob
 - responsibility for fraud or deliberate wrongdoing;
 - any right or responsibility that the law does not allow to be limited, including consumer rights and your rights under privacy law, such as your right to complain to a privacy regulator.
 
-**14.4 Why.** FlockPulse is free for now, and it is operated by one person. These limits keep that fair for everyone.
+**14.4 Why.** FlockPulse is a small service. These limits keep our risk in proportion to what is paid for it.
 
 ## 15. Changes to these Terms
 
-For material changes, we will email Community Administrators and show a notice in the app and on flockpulse.ca at least 30 days before the change takes effect. The only exception is an urgent legal or security fix. We may also ask you to accept the new Terms in the app. If you do not agree to a change, stop using the Service and delete your account (or, for a Community, cancel) before it takes effect. If you keep using the Service after that date, you accept the change. We will always update the "Last updated" date. If we move FlockPulse to a company, we will tell you and name it here.
+For material changes, we will email the Owner and Community Administrators and show a notice in the app and on flockpulse.ca at least 30 days before the change takes effect. The only exception is an urgent legal or security fix. We may also ask you to accept the new Terms in the app. If you do not agree to a change, stop using the Service and delete your account (or, for a Community, cancel) before it takes effect. If you keep using the Service after that date, you accept the change. We will always update the "Last updated" date. If we move FlockPulse to a company, we will tell you and name it here.
 
 ## 16. Governing law and disputes
 
@@ -209,10 +221,10 @@ These Terms are governed by the laws of Ontario and the federal laws of Canada t
 
 ## 17. General
 
-- **Whole agreement.** These Terms, the [Privacy Policy](privacy-policy.md) and any written agreement mentioned in section 1.4 are the whole agreement about the Service.
+- **Whole agreement.** These Terms, the [Privacy Policy](privacy-policy.md) and the documents mentioned in section 1.4 are the whole agreement about the Service.
 - **If part is invalid.** If a part of these Terms cannot be enforced, the rest still applies.
 - **No waiver.** If we do not enforce a right right away, we have not given it up.
-- **Transfers.** We may transfer these Terms to a company that takes over FlockPulse, or to a buyer of the business. We will tell you. You may not transfer your rights without our written consent.
+- **Transfers.** We may transfer these Terms to a successor company that takes over FlockPulse, including a company that Joseph Punzalan incorporates, or to a buyer of the business. We will tell you before. The new operator takes over our duties. For a Community, section 17 of the Subscription Agreement also applies. You may not transfer your rights without our written consent. This does not stop an Owner from passing the Owner role to another Community Administrator.
 - **Events outside our control.** Neither of us is responsible for a delay or failure caused by something beyond our reasonable control.
 - **Notices.** We may send notices to the email address on your account, or show them in the Service. You can send notices to us at support@flockpulse.ca.
 - **Relationship.** Using FlockPulse does not make you our partner, employee or agent.
@@ -240,3 +252,4 @@ FlockPulse is operated by Joseph Punzalan, a sole proprietor in Ontario, Canada.
 | 1.6 | 2026-11-21 | Section 3: two-step login is required for all accounts in the mobile app, and for Leaders and Community Administrators in the web admin area. |
 | 1.7 | 2026-11-22 | FP-254 is deployed. The one-time screen reaches existing Members, Leaders and Community Administrators (1.3, 2.2). The record is described as the version accepted and the time (1.3). Effective date 2026-11-21. Last updated 2026-11-23. The Privacy Policy is linked. |
 | 1.8 | 2026-11-22 | Section 1.3: the record also shows your 18+ confirmation. Nothing else changed. |
+| 1.9 | 2026-11-30 | Billing: FlockPulse Operator and Owner defined; Subscription Agreement and Data Processing Agreement added (1.3, 1.4, 11, 17); self sign-up (2.1); Canada outside Quebec and the United States (2.3); read-only and locked accounts (3); abusive feedback (5); fees (9); breach notice within 72 hours and 90-day deletion (10.4); Owner cancels (10.6, 12); one total liability limit (14); notices to the Owner (15). |

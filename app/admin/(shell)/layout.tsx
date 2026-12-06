@@ -6,7 +6,12 @@ import { getAcceptanceRequired } from '@/src/features/legal/acceptance.service';
 import AdminSidebar from '@/src/components/admin/AdminSidebar';
 import CommunityBanner from '@/src/components/admin/CommunityBanner';
 import UserAvatarMenu from '@/src/components/admin/UserAvatarMenu';
+import AdminFooter from '@/src/components/admin/AdminFooter';
+import BillingNotice from '@/src/components/admin/BillingNotice';
 import { isLeaderTierOrAbove, type Role } from '@/src/lib/auth/middleware';
+import { computeBillingState, isEnforcementDisabled, type BillingState } from '@/src/features/billing/billing.state';
+import { getTenantBillingRow } from '@/src/features/billing/billing.repository';
+import { billingNoticeFor } from '@/src/features/billing/billing-notice';
 
 export default async function AdminShellLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createSupabaseServerClient();
@@ -31,6 +36,17 @@ export default async function AdminShellLayout({ children }: { children: React.R
     console.error('admin shell: acceptance check failed');
   }
   if (acceptanceRequired) redirect('/accept-terms');
+
+  // FP-282: "access paused" notice. Fails open: if the billing lookup fails the page is shown without a notice
+  // (logged with a fixed text, no ids). The API gate in withAuth is separate and unchanged.
+  let state: BillingState = 'FULL';
+  try {
+    if (!isEnforcementDisabled({ flag: process.env.BILLING_ENFORCEMENT, vercelEnv: process.env.VERCEL_ENV })) {
+      state = computeBillingState(await getTenantBillingRow(tenantId), new Date());
+    }
+  } catch {
+    console.error('admin shell: billing lookup failed');
+  }
 
   let settings: { name: string; logo_url: string | null; tagline: string | null } | null = null;
   try {
@@ -64,12 +80,14 @@ export default async function AdminShellLayout({ children }: { children: React.R
           />
         </div>
       </div>
+      <BillingNotice notice={billingNoticeFor(state, role)} />
       <div className="flex flex-1 overflow-hidden">
         <AdminSidebar role={role} />
         <main className="flex-1 overflow-y-auto">
           {children}
         </main>
       </div>
+      <AdminFooter />
     </div>
   );
 }

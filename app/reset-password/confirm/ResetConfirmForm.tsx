@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react';
 import { confirmPasswordResetAction, type ResetConfirmState } from './actions';
+import PasswordInput from '@/src/components/PasswordInput';
 
 const initialState: ResetConfirmState = {};
 
@@ -46,11 +47,11 @@ export default function ResetConfirmForm({
       )}
       <div className="flex flex-col gap-1.5">
         <label htmlFor="password" className={labelClass}>New password</label>
-        <input id="password" name="password" type="password" required minLength={8} autoComplete="new-password" className={inputClass} />
+        <PasswordInput id="password" name="password" required minLength={8} autoComplete="new-password" className={inputClass} />
       </div>
       <div className="flex flex-col gap-1.5">
         <label htmlFor="confirmPassword" className={labelClass}>Confirm new password</label>
-        <input id="confirmPassword" name="confirmPassword" type="password" required minLength={8} autoComplete="new-password" className={inputClass} />
+        <PasswordInput id="confirmPassword" name="confirmPassword" required minLength={8} autoComplete="new-password" className={inputClass} />
       </div>
       <button
         type="submit"

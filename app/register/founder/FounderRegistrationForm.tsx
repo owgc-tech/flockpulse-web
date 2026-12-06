@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
+import PasswordInput from '@/src/components/PasswordInput';
 
 type PageState = 'idle' | 'submitting' | 'check-inbox' | 'error';
 
@@ -113,8 +114,8 @@ export default function FounderRegistrationForm() {
 
       <div className={fieldClass}>
         <label htmlFor="password" className={labelClass}>Password</label>
-        <input
-          id="password" type="password" required minLength={8}
+        <PasswordInput
+          id="password" required minLength={8}
           value={password} onChange={e => setPassword(e.target.value)}
           autoComplete="new-password"
           className={inputClass}
@@ -123,8 +124,8 @@ export default function FounderRegistrationForm() {
 
       <div className={fieldClass}>
         <label htmlFor="confirmPassword" className={labelClass}>Confirm password</label>
-        <input
-          id="confirmPassword" type="password" required minLength={8}
+        <PasswordInput
+          id="confirmPassword" required minLength={8}
           value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)}
           autoComplete="new-password"
           className={inputClass}

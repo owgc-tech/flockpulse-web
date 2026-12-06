@@ -1,11 +1,12 @@
 # FlockPulse Support
 
 **FlockPulse** is operated by Joseph Punzalan, a sole proprietor in Ontario, Canada.
-**Last updated:** 2026-11-23
+**Effective date:** 2026-12-06
+**Last updated:** 2026-11-30
 
 ## Contact us
 
-Email [support@flockpulse.ca](mailto:support@flockpulse.ca). We reply within 3 business days. This is a small team, so please be patient.
+Email [support@flockpulse.ca](mailto:support@flockpulse.ca). Support is by email only. We reply within 3 business days. This is a small team, so please be patient.
 
 FlockPulse is not for emergencies. In an emergency, call 911 or your local emergency number.
 
@@ -14,7 +15,7 @@ FlockPulse is not for emergencies. In an emergency, call 911 or your local emerg
 - What happened, and what you expected to happen.
 - The name of your Community.
 - Whether you use the web app or the mobile app (iOS or Android).
-- A screenshot, if it helps. Please do not send your password.
+- A screenshot, if it helps. Please do not send your password or card numbers.
 
 ## Common questions
 
@@ -48,16 +49,43 @@ Good to know:
 
 **I want to delete my account.** See [Delete your FlockPulse account](account-deletion-page.md).
 
+**I cannot delete my account.** Email us. This also works when your Community is read-only or locked.
+
 **I want to see, correct or ask about my personal information.** Email us. We will confirm we received your request within 5 business days and answer within 30 days. See our [Privacy Policy](privacy-policy.md).
 
 **I want to report a problem with content.** Email us. Tell us what it is and where to find it. See section 7 of our [Terms of Service](terms-of-service.md).
 
 **I found a security problem.** Email us. Please do not exploit it or test it against other people's data.
 
+**My Community is read-only, paused or locked.** Ask your Community's Owner (the Administrator who looks after the plan). The Owner can email us.
+
+## For Community Owners: trial, plans and billing
+
+Members never pay. The full rules are in the [Subscription Agreement](subscription-agreement.md).
+
+**What happens after the free trial?** The trial lasts 30 days and needs no card. Then your Community becomes read-only. To continue, email support@flockpulse.ca. We agree a plan and price, and we bill you manually.
+
+**What if we do not continue?** If your Community stays read-only for 90 days with no plan, we delete its data. We email the Owner at least 14 days before the 90 days end, and delete within 14 days after them.
+
+**An invoice is late.** Contact us. If it is not paid by its due date, you have 14 more days with full access. Then your Community becomes read-only.
+
+**How do we change our plan?** The Owner emails us.
+
+**How do we cancel?** The Owner emails us from the account address. You keep access to the end of the period you paid for. Then your Community is locked. We keep its data for 90 days and delete it within 14 days after that.
+
+**Can we get a refund?** Only within 14 days of your Community's first payment. We also refund unused prepaid fees if we end your plan and you did not break our rules, if we stop offering FlockPulse, or if you cancel because you object to a new provider and we cannot solve it.
+
+**Can we get a copy of our data?** The Owner can ask before the data is deleted. We send it by email.
+
+**How do we change the Owner?** The Owner emails us from the account address and names another Community Administrator.
+
 ## Our policies
 
 - [Privacy Policy](privacy-policy.md)
 - [Terms of Service](terms-of-service.md)
+- [Subscription Agreement](subscription-agreement.md)
+- [Data Processing Agreement](data-processing-agreement.md)
+- [Sub-processors](sub-processors.md)
 - [Delete your account](account-deletion-page.md)
 
 ---
@@ -73,3 +101,4 @@ Good to know:
 | 1.4 | 2026-11-21 | Removed the [CHECK] about the reset link expiry. The page says the link stops working after a short time and gives no number. |
 | 1.5 | 2026-11-22 | Last updated 2026-11-23. |
 | 1.6 | 2026-11-22 | Step 3 of "Forgot password": the reset email comes from support@flockpulse.ca. |
+| 1.7 | 2026-11-30 | Billing questions added for Community Owners (trial, late invoice, cancellation, refunds, data copy, Owner change). Email-only support. Read-only and locked Communities. New policy links. |

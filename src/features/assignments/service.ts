@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 function serviceClient() {
   return createClient(
@@ -19,6 +19,38 @@ export interface CreateLeaderAssignmentInput {
   leaderMemberId: string;
 }
 
+function notFoundError(message: string): Error & { code: string } {
+  const err = new Error(message) as Error & { code: string };
+  err.code = 'NOT_FOUND';
+  return err;
+}
+
+// FP-292: the id must be a member of THIS tenant. Not-in-tenant and does-not-exist give
+// the same NOT_FOUND, so nothing leaks about other tenants. No "is active" rule here
+// (deliberately unchanged).
+async function assertMemberInTenant(client: SupabaseClient, memberId: string, tenantId: string, label: string) {
+  const { data, error } = await client
+    .from('members')
+    .select('id')
+    .eq('id', memberId)
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+  if (error) {
+    // A malformed uuid is just "not found" for the caller.
+    if (error.code === '22P02') throw notFoundError(`${label} not found`);
+    throw error;
+  }
+  if (!data) throw notFoundError(`${label} not found`);
+}
+
+// FP-292: second line of defence. The trigger validate_assignment_tenant() raises
+// CROSS_TENANT_ACCESS (member, group or leader outside the tenant); answer it as 404.
+function mapCrossTenant(error: { message?: string }): void {
+  if (error.message?.includes('CROSS_TENANT_ACCESS')) {
+    throw notFoundError('Member, leader or group not found');
+  }
+}
+
 export async function listAssignments(tenantId: string) {
   const { data, error } = await serviceClient()
     .from('assignments')
@@ -31,8 +63,9 @@ export async function listAssignments(tenantId: string) {
   return data;
 }
 
-export async function createGroupAssignment(input: CreateGroupAssignmentInput) {
-  const { data, error } = await serviceClient()
+export async function createGroupAssignment(input: CreateGroupAssignmentInput, client: SupabaseClient = serviceClient()) {
+  await assertMemberInTenant(client, input.memberId, input.tenantId, 'Member');
+  const { data, error } = await client
     .from('assignments')
     .insert({
       tenant_id: input.tenantId,
@@ -49,13 +82,16 @@ export async function createGroupAssignment(input: CreateGroupAssignmentInput) {
       err.code = 'DUPLICATE_ASSIGNMENT';
       throw err;
     }
+    mapCrossTenant(error);
     throw error;
   }
   return data;
 }
 
-export async function createLeaderAssignment(input: CreateLeaderAssignmentInput) {
-  const { data, error } = await serviceClient()
+export async function createLeaderAssignment(input: CreateLeaderAssignmentInput, client: SupabaseClient = serviceClient()) {
+  await assertMemberInTenant(client, input.memberId, input.tenantId, 'Member');
+  await assertMemberInTenant(client, input.leaderMemberId, input.tenantId, 'Leader');
+  const { data, error } = await client
     .from('assignments')
     .insert({
       tenant_id: input.tenantId,
@@ -72,6 +108,7 @@ export async function createLeaderAssignment(input: CreateLeaderAssignmentInput)
       err.code = 'DUPLICATE_ASSIGNMENT';
       throw err;
     }
+    mapCrossTenant(error);
     throw error;
   }
   return data;
@@ -159,7 +196,7 @@ export async function getMyAssignedMembers(tenantId: string, leaderMemberId: str
       id,
       member_id,
       members!assignments_member_id_fkey${activeOnly ? '!inner' : ''} (
-        id, email, first_name, last_name, role
+        id, first_name, last_name, role
       )
     `)
     .eq('tenant_id', tenantId)
@@ -188,7 +225,7 @@ export async function getGroupMembers(groupId: string, tenantId: string, activeO
       id,
       member_id,
       members!assignments_member_id_fkey${activeOnly ? '!inner' : ''} (
-        id, email, first_name, last_name, role
+        id, first_name, last_name, role
       )
     `)
     .eq('tenant_id', tenantId)

@@ -280,7 +280,7 @@ async function main() {
         communityName: 'Service Test Community',
         description: 'We meet every Sunday at 9am.',
         firstName: 'Svc', lastName: 'Founder',
-        gender: 'FEMALE', maritalStatus: 'SINGLE', confirmAdult: true, acceptTerms: true,
+        gender: 'FEMALE', maritalStatus: 'SINGLE', confirmAdult: true, acceptTerms: true, acceptAgreements: true, organizationLegalName: 'Test Org',
       });
       createdTenantIds.push(svcResult.tenantId);
       const memberRole = psqlQuery(`SELECT role FROM members WHERE id = '${svcResult.memberId}'`);
@@ -301,7 +301,7 @@ async function main() {
       await createTenantAndFoundingAdmin(g2FounderToken, {
         communityName: 'Second Community', description: null,
         firstName: 'Svc', lastName: 'Founder',
-        gender: 'FEMALE', maritalStatus: 'SINGLE', confirmAdult: true, acceptTerms: true,
+        gender: 'FEMALE', maritalStatus: 'SINGLE', confirmAdult: true, acceptTerms: true, acceptAgreements: true, organizationLegalName: 'Test Org',
       });
       fail('2.2 duplicate error code', 'no error thrown');
     } catch (e) {
@@ -355,7 +355,7 @@ async function main() {
     const pathBResult = await createTenantAndFoundingAdmin(postSetSessionToken, {
       communityName: 'Path B Community', description: 'Via email link',
       firstName: 'Path', lastName: 'B',
-      gender: 'MALE', maritalStatus: 'SINGLE', confirmAdult: true, acceptTerms: true,
+      gender: 'MALE', maritalStatus: 'SINGLE', confirmAdult: true, acceptTerms: true, acceptAgreements: true, organizationLegalName: 'Test Org',
     });
     createdTenantIds.push(pathBResult.tenantId);
     const memberRole = psqlQuery(`SELECT role FROM members WHERE id = '${pathBResult.memberId}'`);
@@ -416,7 +416,7 @@ async function main() {
       const result = await createTenantAndFoundingAdmin(f.token, {
         communityName: `${value} Community`, description: null,
         firstName: 'Test', lastName: value,
-        gender: 'FEMALE', maritalStatus: value, confirmAdult: true, acceptTerms: true,
+        gender: 'FEMALE', maritalStatus: value, confirmAdult: true, acceptTerms: true, acceptAgreements: true, organizationLegalName: 'Test Org',
       });
       createdTenantIds.push(result.tenantId);
       const storedStatus = psqlQuery(`SELECT marital_status FROM members WHERE id = '${result.memberId}'`);

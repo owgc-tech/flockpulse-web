@@ -1,7 +1,9 @@
 # FlockPulse Privacy Policy
 
-**Effective date:** 2026-11-21
-**Last updated:** 2026-11-23
+**Effective date:** 2026-12-06
+**Last updated:** 2026-11-30
+
+If you used FlockPulse before that day, the changes in this version take effect 30 days after we email the notice to your Community Administrators. Until then, the earlier version applies to you.
 
 ## Summary
 
@@ -9,7 +11,7 @@ FlockPulse is a service that helps a Community (such as a club, a non-profit, a 
 
 The main points:
 
-- Your Community decides what it needs to know about its Members. FlockPulse handles that information for the Community. We also keep some information for our own purposes, such as your login and our security.
+- Your Community decides what it needs to know about its Members. We handle that information for the Community. We also keep some information for our own purposes, such as your login, our security and billing.
 - We do not sell or rent personal information. We show no ads. We use no analytics, tracking or crash-reporting tools.
 - Feedback you give after an event is stored without any link to you.
 - You must be 18 or older to use FlockPulse. You confirm this with a tick box when you register. We do not ask for your birthdate.
@@ -18,25 +20,26 @@ The main points:
 
 ## 1. Who we are and key words
 
-FlockPulse is operated by Joseph Punzalan, a sole proprietor in Ontario, Canada. (A sole proprietor is a person who runs a business under their own name, without a company.) In this Policy:
+FlockPulse is operated by Joseph Punzalan, a sole proprietor in Ontario, Canada. (A sole proprietor is a person who runs a business without a company.) In this Policy:
 
-- **"FlockPulse," "we" and "us"** mean the FlockPulse service and the person who operates it.
-- **"Service"** means the FlockPulse web app, the FlockPulse mobile apps for iOS and Android, and the website at flockpulse.ca.
+- **"FlockPulse Operator," "we" and "us"** mean the person or company that operates FlockPulse.
+- **"FlockPulse"** and **"Service"** mean the FlockPulse web app, the FlockPulse mobile apps for iOS and Android, and the website at flockpulse.ca.
 - **"Community"** means an organization that has its own private space in FlockPulse. Communities cannot see each other's data.
+- **"Owner"** means the founding Community Administrator, or the Community Administrator who has since received that role. The Owner acts for the Community on its plan.
 - **"Community Administrator"** means a person who runs a Community's space.
 - **"Leader"** means a Member who leads other Members and confirms their attendance.
-- **"Member"** means a person invited into a Community.
+- **"Member"** means a person who belongs to a Community in FlockPulse.
 - **"You"** means anyone who uses the Service.
 - **"Personal information"** means information about an identifiable person.
 
 We may later move FlockPulse to a company. If we do, this Policy will name the new legal entity (see section 16).
 
-## 2. Two roles: your Community and FlockPulse
+## 2. Two roles: your Community and us
 
 In privacy law, the organization that decides why and how personal information is used is responsible for it. An organization that only handles information for another organization is often called a "service provider" (or "processor").
 
-- **Member information.** Your Community decides why it collects information about its Members and how it uses it. This covers your profile, events, RSVPs, attendance, program progress, tasks, availability and announcements. FlockPulse handles this information for the Community. We follow the Community's instructions and our agreement with it.
-- **FlockPulse's own information.** We decide how to use the information for your login account, the security of the Service, and our support inbox. We are responsible for that information. Billing information will be in this group if we start billing Communities.
+- **Member information.** Your Community decides why it collects information about its Members and how it uses it. This covers your profile, events, RSVPs, attendance, program progress, tasks, availability and announcements. We handle this information for the Community. We follow the Community's instructions and our [Data Processing Agreement](data-processing-agreement.md) with it.
+- **Our own information.** We decide how to use the information for your login account, the security of the Service, our support inbox, and billing. We are responsible for that information.
 
 What this means for you:
 
@@ -52,6 +55,7 @@ What this means for you:
 - Your gender and marital status, which you enter on your profile.
 - Your role (Community Administrator, Leader or Member), your group, and who your Leader is.
 - A record that you accepted our [Terms of Service](terms-of-service.md) and this Policy. It holds your member ID, your Community, the effective date of each document you accepted, your 18+ confirmation, and the time. It has no name or email. When you register, you accept both documents with a tick box. You also tick a box to confirm that you are 18 or older. That is your own confirmation. We do not check it and we do not ask for proof of age.
+- If you start a new Community: the Community's name, and a record that you accepted the [Subscription Agreement](subscription-agreement.md) and the Data Processing Agreement for it. That record holds your Community, your member ID, your organization's legal name, the effective dates of the agreements, and the time.
 
 We do not collect your birthdate or your phone number. Before November 21, 2026, FlockPulse asked for a birthdate. On November 21, 2026, we permanently deleted every stored birthdate, so we hold no birthdate for anyone. Backups keep older copies until they expire (section 10). A Community that keeps a birthday list keeps it outside FlockPulse, and is responsible for it.
 
@@ -80,6 +84,10 @@ You can add a comment of up to 1,000 characters and a star rating from 1 to 5. S
 - **Content written by Community Administrators:** the Community's name, tagline, description, page text, announcements, event descriptions and the text of invitation emails. A Community's logo is stored in a public location, so anyone with the link can see it.
 - **Invitations:** before you join, we hold your email address, the role and group you were invited to, who invited you, and the date and status of the invitation.
 
+### Billing
+
+Members never pay. If your Community has a plan or a trial with us, we keep information to manage it: the Community's name, the name and email address of the Owner or the person we deal with about payment, the plan, the price, any discount or free period, invoices, and payment status and history. Today we bill Communities manually. We do not collect card numbers. Please do not send card numbers by email.
+
 ### Support
 
 When you email support@flockpulse.ca, we keep your message and your email address in our support inbox.
@@ -107,6 +115,7 @@ We use information to:
 
 - run the Service for your Community: sign you in, send invitations and password-reset emails, show events, record RSVPs and attendance, track program progress, assign tasks, and let Community Administrators and Leaders see the reports they are allowed to see;
 - keep the Service secure and find and fix problems, including through the audit log;
+- manage trials, plans and payments, count a Community's members against its plan, and send notices about them;
 - answer your support emails and your privacy requests;
 - meet our legal duties.
 
@@ -150,12 +159,12 @@ Feedback is a comment and a star rating that you can give after an event.
 
 ## 8. Who we share information with
 
-These service providers handle information for us. They may use it only to provide their service to us.
+These service providers handle information for us. They may use it only to provide their service to us. Our [Sub-processors](sub-processors.md) page lists them too.
 
 | Provider | What it does | Information it handles | Where |
 |---|---|---|---|
 | Supabase | Database and login for the Service | All information in the Service, including your login | Canada |
-| Vercel | Hosts the web app and its server | Information passing through requests, and request logs | May be outside Canada, including the United States |
+| Vercel | Hosts the web app and its server | Information passing through requests, and request logs | Server functions in Montréal, Canada. Logs and other processing may be outside Canada, including the United States |
 | Expo | Delivers app updates to the mobile apps | App version and device type | May be outside Canada, including the United States |
 | Mailtrap | Sends our system emails: invitation emails and password-reset emails. All our system emails (invitations and password resets) are sent from support@flockpulse.ca, the same address as our [Support page](support-page.md). | Your email address. For an invitation: the Community name, the invitation link and the text the Community Administrator wrote. For a password reset: the reset link. | May be outside Canada |
 | Geocodio | Checks event street addresses when an event is created or edited | The event address. This can be a private home address. It does not include any Member's name. Geocodio keeps its request logs for 45 days. | Not published; may be outside Canada |
@@ -167,13 +176,13 @@ Other facts about sharing:
 - **Maps.** Event pages can show a map link. Only if you tap it does your browser or phone open Google Maps, with the event address in the link.
 - **Notifications.** Reminders are created on your phone. We do not send notification content to Apple, Google or Expo.
 - **App stores.** Apple and Google collect their own information when you download the app. Their policies apply to that.
-- **Billing.** Billing is not live. Members never pay. Before we first charge any Community, we will update this Policy and this list.
+- **Billing.** Members never pay. Today we bill Communities manually, and there is no online payment. Before we turn on online payment or add a payment provider, we will update this Policy and this list.
 - **Legal reasons.** We may disclose information if the law requires it, or to protect people from serious harm.
 - **A change of owner.** If FlockPulse moves to a company or is sold, your information moves with it. We will tell you first, and the same protections will continue to apply.
 
 ## 9. Where your information is kept
 
-Our database and login service (Supabase) are set up in Canada. Some of our other providers are in the United States or other countries, or may process information there (see the table). When information is stored or processed outside Canada, the courts and government agencies of that country may be able to access it under their laws.
+Our database and login service (Supabase) are in Canada. Our server functions (Vercel) run in Montréal, Canada. Some of our other providers are in the United States or other countries, or may process information there (see the table). When information is stored or processed outside Canada, the courts and government agencies of that country may be able to access it under their laws.
 
 If you live in Quebec: some of your information may leave Quebec, including to other provinces and other countries.
 
@@ -181,10 +190,12 @@ If you live in Quebec: some of your information may leave Quebec, including to o
 
 ### How long we keep information
 
-- **Your Member record:** while you are a Member of an active Community, until you or a Community Administrator remove you.
-- **Audit log:** while the Community uses FlockPulse.
-- **Support emails:** about 2 years after the last message, then we delete them.
-- **Invitations that were never accepted:** until a Community Administrator cancels them or the Community ends.
+- **Your Member record:** while you are a Member and your Community's data has not been deleted, until you or a Community Administrator remove you.
+- **Audit log:** until the Community's data is deleted.
+- **Support emails:** about 2 years after the last message, then we delete them. Emails that are part of our billing records are kept with those records.
+- **Invitations that were never accepted:** until a Community Administrator cancels them or the Community's data is deleted.
+- **Billing records:** as long as tax and accounting law requires, and while needed for a payment question or legal matter.
+- **The record of accepting the Subscription Agreement and Data Processing Agreement** (your Community, member ID, organization's legal name, the effective dates of the agreements, and the time): while the Community's data exists, and longer if needed as a billing record or for a legal matter.
 - **Hosting logs:** Supabase keeps API and database logs for 7 days. Vercel shows its runtime logs for 1 day and keeps some logs longer for its own purposes. It does not publish how long. Mailtrap keeps its own record of the emails it sends.
 - **Backups:** deleted information can remain in backups until those backups are replaced on their normal schedule.
 
@@ -192,11 +203,15 @@ If you live in Quebec: some of your information may leave Quebec, including to o
 
 - **In the mobile app:** tap your initials (top right), then **Edit Profile**, then **Delete My Account** (at the bottom).
 - **By a Community Administrator:** Administrators can remove a Member from the Members page on the web. Only another Administrator can remove an Administrator.
-- **By email:** if you cannot use the app, use the Account Deletion page on flockpulse.ca or email support@flockpulse.ca. We will confirm your identity, then do the same removal.
+- **By email:** if you cannot use the app, or it does not let you delete your account (for example, because your Community is read-only or locked), use the Account Deletion page on flockpulse.ca or email support@flockpulse.ca. We will confirm your identity, then do the same removal.
 
 Removal is blocked while you lead active Members, own active groups, or own upcoming events (events that are not cancelled or finished). Past events do not block it. The app shows a plain message that says what to hand over first. Your Community Administrator can reassign these for you. The same checks apply when you ask by email and when a Community Administrator removes you.
 
-The last Community Administrator of a Community can never be removed, and cannot delete their own account, until another Member is made an Administrator. If you are the only Administrator, make another Member an Administrator first, or email us to close the Community.
+If your Community is read-only or locked, and your Community has not cleared a block 20 days after your request, we reassign or release those items so that we can remove you.
+
+The last Community Administrator of a Community can never be removed, and cannot delete their own account, until another Member is made an Administrator. If you are the only Administrator, make another Member an Administrator first, or have the Community closed. Only the Owner can ask us to close a Community.
+
+In a read-only or locked Community, if you are the only Administrator or the Owner, we ask you to name another person. If that is not done, we remove what the Service allows, and delete the rest when the Community's data is deleted.
 
 Deleting is permanent. You cannot reactivate the account. If you come back, you join as a new Member.
 
@@ -211,17 +226,26 @@ Deleting is permanent. You cannot reactivate the account. If you come back, you 
   - Your links to your Leader and your groups.
   - Your task assignments, and your current Commit or Refuse answers.
   - Free text you wrote in RSVP reasons, attendance reasons and Leader notes. This text becomes `[removed]`, including inside the audit log.
-- **Stays, de-identified:** a record under an internal member ID. It holds your role, your account creation date, your RSVP answers and guest counts, your attendance records and dates, your program completions, your announcement acknowledgements, your event invitations, your past Commit or Refuse answers, your record of accepting the [Terms](terms-of-service.md) and this Policy (your Community, the effective date of each document you accepted, your 18+ confirmation, and the time), and audit log entries that show only the member ID.
-- **Why it stays:** so your Community's attendance history and statistics stay correct. The record of accepting the Terms and Policy stays so that we can show, if there is a dispute, that you accepted the Terms of Service and this Policy and confirmed that you are 18 or older. It has no name or email attached.
+- **Stays, de-identified:** a record under an internal member ID. It holds your role, your account creation date, your RSVP answers and guest counts, your attendance records and dates, your program completions, your announcement acknowledgements, your event invitations, your past Commit or Refuse answers, your record of accepting the [Terms](terms-of-service.md) and this Policy (your Community, the effective date of each document you accepted, your 18+ confirmation, and the time), and audit log entries that show only the member ID. If you started the Community, the record of accepting the Subscription Agreement and Data Processing Agreement also stays (your Community, member ID, organization's legal name, the effective dates of the agreements, and the time).
+- **Why it stays:** so your Community's attendance history and statistics stay correct. The records of acceptance stay so that we can show, if there is a dispute, what was accepted and, for the Terms and this Policy, that you confirmed that you are 18 or older. They do not include your name or email. The agreement record includes your organization's legal name.
 - **De-identified does not mean anonymous.** We removed your name, contact details and free text. But in a small Community, someone who knows the Community may still work out who a record belongs to. We cannot promise that the remaining record cannot be linked to you.
+
+Deleting your account does not delete billing records or our support emails. Those follow the periods above.
 
 ### What deletion does not reach right away
 
 Copies in backups, the logs kept by our hosting providers and by Mailtrap, and invitation and password-reset emails already sitting in someone's inbox. These are cleared on their providers' schedules or by the person who holds them. Anything your Community copied outside FlockPulse is the Community's responsibility.
 
-### When a Community stops using FlockPulse
+### When a Community's trial ends or a Community stops using FlockPulse
 
-A Community Administrator can email us to close the Community. On request, we will send a copy of the Community's data first. We will then delete all of the Community's data within 60 days after the Community ends. Backups follow section 10's backup rule.
+The [Subscription Agreement](subscription-agreement.md) has the full rules.
+
+- **After a free trial, late payment or the end of free access,** a Community can become read-only. If it stays read-only for 90 days with no plan, we lock it and delete its data within 14 days after that. We email the Owner at least 14 days before the 90 days end.
+- **After cancellation,** or if we end a Community, it is locked. We keep its data for 90 days and then delete it within 14 days.
+- **Earlier deletion:** the Owner can ask us in writing to delete sooner. We do so within 30 days.
+- **A copy:** the Owner can ask for a copy of the Community's data before it is deleted.
+
+Backups follow the backup rule above.
 
 ## 11. Cookies, browser storage and notifications
 
@@ -249,7 +273,7 @@ We use these safeguards:
 - Administrator and system actions are written to the audit log.
 - We review security updates for the software we use every week.
 
-No service is completely secure. If a breach of security safeguards affects personal information, we will tell the affected Communities. Where the law requires, we will also tell the Privacy Commissioner of Canada and the people affected. We keep a record of privacy breaches.
+No service is completely secure. If a breach of security safeguards affects a Community's information, we tell the Community's Owner within 72 hours after we find out. Where the law requires, the Privacy Commissioner of Canada and the people affected are also told. For information we are responsible for (section 2), we make those reports ourselves. We keep a record of privacy breaches.
 
 ## 13. Age
 
@@ -266,11 +290,13 @@ You can ask to:
 
 If you live in Quebec, you can also ask for your personal information in a structured, commonly used format.
 
+If you live in the United States, your state may give you privacy rights. You can ask us using the steps below. We do not sell personal information, and we do not use it for targeted advertising.
+
 **Where to send it:**
 
 - For Member information, you can ask your Community Administrator, or ask us. If you ask us, we will either answer or pass your request to your Community.
-- For our own information (your login, support emails and security records), ask us.
-- Email support@flockpulse.ca. There is no self-service export yet, so requests are handled by email.
+- For our own information (your login, support emails, security records and billing records), ask us.
+- Email support@flockpulse.ca. There is no self-service export yet, so requests are handled by email. You can ask even if your Community is read-only or locked.
 
 **What to expect:**
 
@@ -285,7 +311,7 @@ Please contact us first. You can also complain to the Office of the Privacy Comm
 
 ## 16. Changes to this Policy
 
-We may update this Policy. For material changes, we will email Community Administrators and show a notice in the app and on flockpulse.ca at least 30 days before the change takes effect. The only exception is an urgent legal or security fix. We will always change the "Last updated" date. If we move FlockPulse to a company, we will name it here.
+We may update this Policy. For material changes, we will email the Owner and Community Administrators and show a notice in the app and on flockpulse.ca at least 30 days before the change takes effect. The only exception is an urgent legal or security fix. We will always change the "Last updated" date. If we move FlockPulse to a company, we will name it here.
 
 ## 17. Contact
 
@@ -316,3 +342,4 @@ FlockPulse is operated by Joseph Punzalan, a sole proprietor in Ontario, Canada.
 | 1.12 | 2026-11-22 | Correction: the acceptance record does store the 18+ confirmation (a required yes). Put back in section 3 and section 10 ("stays" and "Why it stays"). Nothing else changed. |
 | 1.13 | 2026-11-22 | Section 8 (Mailtrap row): invitation emails are sent from support@flockpulse.ca, the same address as the Support page. Nothing else changed. |
 | 1.14 | 2026-11-22 | Section 8 (Mailtrap row): all system emails, invitations and password resets, are sent from support@flockpulse.ca. The separate password-reset sender and its display name are removed. Nothing else changed. |
+| 1.15 | 2026-11-30 | Billing: FlockPulse Operator and Owner defined; billing information and records (sections 2, 3, 4, 10, 14); Data Processing Agreement and Sub-processors page linked; Vercel functions in Montréal (8, 9); manual billing (8); read-only and locked Communities; trial and cancellation deletion, 90 days (10); breach notice to the Owner within 72 hours (12); United States residents (14); change notices to the Owner (16). |
