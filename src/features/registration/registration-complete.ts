@@ -20,3 +20,12 @@ const WEB_LOGIN_ROLES: ReadonlySet<string> = new Set([
 export function showContinueToLogin(role: string | null | undefined): boolean {
   return typeof role === 'string' && WEB_LOGIN_ROLES.has(role);
 }
+
+// FP-306: the public store pages of the mobile app.
+export const APP_STORE_URL = 'https://apps.apple.com/app/id6799501376';
+export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.jwpunzalan.flockpulsemobile';
+
+export const STORE_LINKS: ReadonlyArray<{ platform: 'ios' | 'android'; label: string; url: string }> = [
+  { platform: 'ios', label: 'Download on the App Store', url: APP_STORE_URL },
+  { platform: 'android', label: 'Get it on Google Play', url: PLAY_STORE_URL },
+];
