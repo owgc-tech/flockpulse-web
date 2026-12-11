@@ -2,21 +2,32 @@
 
 > Replaces nothing. First DIP for FP-315. Send to CC-web only. Branch off CURRENT `dev`; open the PR with `gh pr create --base dev`; do NOT stack; do NOT merge; do NOT apply anything to a remote database.
 
+## Revision 1 (2026-12-10, Joseph, after review of PR #282)
+Overrides the first version where they differ, including "named members stay invited" on removal and "do not edit the SQL":
+- A member removed from the community comes off upcoming rosters and out of `target.member_ids`, whether invited by group or by name, including events that target only individuals.
+- A deleted group comes out of upcoming `target.group_ids`; its members come off the roster unless another targeted group or their name still covers them.
+- Both apply to DRAFT and SCHEDULED events that have not started. CANCELLED, started and past events are unchanged.
+- Leaving a group without leaving the community is unchanged: a member also named on the event stays invited.
+- Target edits must not conflict with FP-156, and an event left with an empty target must still save, publish and display.
+
 ## Not covered — deliberately excluded
 - **Mobile repo:** no change. The phone reads the roster through the existing API; new invitations show on its next refresh.
-- **Backfill** of people who already joined late and missed events: not in this DIP (Joseph decides after the trigger ships; it would be a separate previewed, idempotent query).
-- **Group soft-deletion** (`groups.deleted_at`): does not touch `assignments` today and is not changed here.
+- **Backfill** of people who already joined late and missed events: not in this DIP (Joseph decides after the trigger ships; it would be a separate previewed, idempotent query). The cleanup for already-removed members is proposed below and is not run.
+- **Mobile target requirement:** the mobile create and edit screens require at least one group or member, so an event emptied by a removal needs a new target before it can be saved there. Not changed.
+- **`event_series.target`:** read only when a series is created, so it is not cleaned.
 - **Notifications / push:** no new notification is introduced. See Grounding Check item 9 (verify nothing already reacts to `event_attendees` inserts).
-- **No change** to `handle_event_scheduling()`, `update_event_with_audit()`, `remove_member()`, the Everyone triggers, or any existing migration. No app (TypeScript) change.
+- **No change** to `handle_event_scheduling()`, `update_event_with_audit()`, `remove_member()`, the Everyone triggers, or any existing migration. No app (TypeScript) change. The one existing function replaced is `validate_event_event_type_id()` (section E of the migration).
 
 ## Story Summary
-Today the invited roster `event_attendees` is filled only when an event goes DRAFT to SCHEDULED and when a scheduled event's target is edited (FP-156). Joining or leaving a group only changes `assignments`. So a member who joins Everyone after an event was published is never invited, and a member who leaves a group stays invited. Joseph's workaround is to remove and re-add the group on every event for every new joiner. This story adds one AFTER ROW trigger on `assignments` so the roster follows group membership, for events that have not started.
+Today the invited roster `event_attendees` is filled only when an event goes DRAFT to SCHEDULED and when a scheduled event's target is edited (FP-156). Joining or leaving a group only changes `assignments`. So a member who joins Everyone after an event was published is never invited, and a member who leaves a group stays invited. Joseph's workaround is to remove and re-add the group on every event for every new joiner. This story adds database triggers so the roster and event targets follow group membership, member removal and group deletion, for events that have not started.
 
-**Rule (decided by Joseph, 2026-12-10):** only events with `start_datetime > now()`, same tenant, `status = 'SCHEDULED'` (announcements included: they have a real `start_datetime` and end one day later).
-- GROUP assignment becomes active (insert, or `deleted_at` back to NULL): add the member to every such event whose `target.group_ids` contains the group.
-- GROUP assignment soft-deleted: remove the member from those events, UNLESS still covered by another active GROUP assignment whose group is in the event's `target.group_ids`, or named in the event's `target.member_ids`.
-- DRAFT, CANCELLED, started and ended events are never touched. LEADER assignments do nothing. `rsvps` and attendance are independent of the roster and are not touched.
-- Member removal soft-deletes all of the member's assignments (FP-237), so the same rule takes them off upcoming rosters.
+**Rules (decided by Joseph, 2026-12-10).** "Upcoming" means `start_datetime > now()`, same tenant, status DRAFT or SCHEDULED. CANCELLED, started and past events are never changed.
+- Join a group (insert, or `deleted_at` back to NULL): invited to upcoming SCHEDULED events that target it (announcements included).
+- Leave a group: taken off those events, UNLESS another active targeted group or `target.member_ids` still covers the member.
+- Removed from the community: taken off upcoming rosters and out of `target.member_ids`.
+- Group deleted: the group comes out of upcoming `target.group_ids`; its members come off the roster unless covered by another targeted group or by name.
+- An event whose target ends up empty keeps its status, with no invitees.
+- DRAFT events have no roster. LEADER assignments do nothing. `rsvps` and attendance are not touched.
 
 ## Repo Target
 Web (`owgc-tech/flockpulse-web`): one SQL migration, this DIP, and a test script. No dependency on the mobile repo. Because it is a database trigger only, merging the PR changes no behavior; behavior changes when Joseph applies the migration in the Supabase SQL Editor.
@@ -36,6 +47,12 @@ Read by Atlas on 2026-12-10 in a copy of the repo (HEAD `991681f`, "Merge pull r
 
 **Tested by Atlas (scratch PostgreSQL 16, stand-in schema with the real `validate_assignment_tenant`, system-group guard and Everyone trigger text, and a faithful stand-in for `handle_event_scheduling`):** the SQL below applied verbatim, twice, with no error; 29 checks passed (listed under Implementation Plan step 4). Without the trigger the same new-member test produced 0 roster rows, so the checks are not vacuous. Not tested by Atlas: the real Supabase local stack, the real `remove_member()` function, concurrency.
 
+**Found during implementation (re-verified against `dev` at `b2320a1` and the local database):**
+- `soft_delete_group_with_audit()` marks the group, then retires its assignments. The first version's claim that group deletion does not touch `assignments` was wrong.
+- `update_event_with_audit()` does not validate target ids, so a form opened before a removal would save the removed ids back. Section B of the migration stops that.
+- Event types can be soft-deleted while events use them, and `validate_event_event_type_id()` runs on every event update, which would have made a removal or group deletion fail. Section E fixes that.
+- The newest `remove_member()` is in migration `...091`; Everyone is retired by a trigger on `members` before `remove_member()` retires the rest. The newest `handle_event_scheduling()` is in `...067`.
+
 ## Implementation Plan
 1. Save this DIP verbatim to `documentation/dips/DIP-FP-315.md` first, before anything else. Never append to it afterwards.
 2. Branch `feature/FP-315-roster-sync-on-group-membership` off current `dev`.
@@ -51,7 +68,13 @@ Read by Atlas on 2026-12-10 in a copy of the repo (HEAD `991681f`, "Merge pull r
    - T9 `SELECT public.remove_member(...)` (real function) takes the member off upcoming rosters but leaves started and past rosters.
    - T10 manual removal from Everyone is still refused (`SYSTEM_MANAGED_GROUP`) and the roster is unchanged.
    - T12 a deactivated member (`deleted_at` set) is never invited. T14 three members inserted in one statement are all invited.
-   - T13 `has_function_privilege` is false for PUBLIC, anon and authenticated on the new function.
+   - T13 `has_function_privilege` is false for PUBLIC, anon and authenticated on the new functions.
+   - R3 / T16 removal: invited by group and by name, DRAFT and SCHEDULED, individuals-only events; CANCELLED, started, past and other-tenant events unchanged.
+   - R4 / T15 group deletion: target and roster, covered by another group or by name; CANCELLED, started and past unchanged.
+   - FP-156: a stale save cannot put removed ids back; an ordinary target edit still resyncs.
+   - EMPTY: saving and publishing with an empty target. TYPE: a soft-deleted event type does not block removal or group deletion.
+   - CLEANUP: the proposed cleanup statements leave nothing behind.
+   Also `scripts/test-fp315-empty-target.ts`: create, publish, edit, read and list an empty-target event through `src/features/events/service.ts`.
 5. `npx tsc --noEmit` clean (no TypeScript changes expected). Do not run any migration against a remote project.
 6. Commit with the strict format, push, `gh pr create --base dev`. Quote the base in your report.
 
@@ -59,10 +82,12 @@ Read by Atlas on 2026-12-10 in a copy of the repo (HEAD `991681f`, "Merge pull r
 - Create `supabase/migrations/20261210000095_roster_sync_on_group_membership.sql`
 - Create `documentation/dips/DIP-FP-315.md` (this file, verbatim, once)
 - Create `scripts/test-fp315-roster-sync.sql` (force-add)
+- Create `scripts/test-fp315-empty-target.ts` (force-add)
+- Modify `scripts/test-fp240-roster-visibility.ts`: a removed member is no longer expected on an upcoming roster (past rosters unchanged)
 - Must stay untouched (show `git diff dev <branch> -- <path>` with zero output): every existing file under `supabase/migrations/`, everything under `src/` and `app/`, `package.json`, `package-lock.json`.
 
 ## Migration Files (if applicable)
-Write to disk, validate locally, NEVER apply to the remote project. Joseph applies it by hand in the Supabase SQL Editor after review. Purely additive (a new function and a new trigger); old code ignores it, so the order relative to merge does not matter. Idempotent.
+Write to disk, validate locally, NEVER apply to the remote project. Joseph applies it by hand in the Supabase SQL Editor after review. New functions and triggers, plus one replaced function (`validate_event_event_type_id()`, section E). Old code works with it, so the order relative to merge does not matter. Idempotent.
 
 ```sql
 -- FP-315: keep the invited roster (event_attendees) in step with group membership.
@@ -73,21 +98,31 @@ Write to disk, validate locally, NEVER apply to the remote project. Joseph appli
 -- after an event was published is never invited, and a person who leaves a group stays
 -- invited.
 --
--- Rule (Joseph, 2026-12-10): only events that have NOT STARTED (start_datetime > now()),
--- same tenant, status SCHEDULED (announcements included; they have a real start_datetime).
---   * GROUP assignment becomes active (insert, or deleted_at back to NULL):
---       add the member to every such event whose target.group_ids contains the group.
---   * GROUP assignment is soft-deleted (deleted_at set):
---       remove the member from those events, UNLESS still covered by another active GROUP
---       assignment whose group is in the event's target.group_ids, or by the event's
---       target.member_ids.
---   * DRAFT, CANCELLED, started and ended events are never touched. LEADER rows do nothing.
---   * rsvps and attendance are independent of event_attendees and are not touched.
+-- Rules (Joseph, 2026-12-10). "Upcoming" means start_datetime > now(), same tenant, status
+-- DRAFT or SCHEDULED. CANCELLED, started and past events are never changed.
+--   1. Join a group: invited to upcoming SCHEDULED events that target it.
+--   2. Leave a group (still in the community): taken off those events, UNLESS another active
+--      targeted group or the event's target.member_ids still covers them.
+--   3. Removed from the community: taken off upcoming rosters AND out of target.member_ids,
+--      however they were invited.
+--   4. Group deleted: the group comes out of upcoming target.group_ids, and its members come
+--      off the roster unless another targeted group or their name still covers them.
+--   * An event whose target ends up empty stays as it is (DRAFT or SCHEDULED, no invitees).
+--   * LEADER rows do nothing. rsvps and attendance are not touched. DRAFT events have no roster.
 --
--- One AFTER ROW trigger on assignments, same transaction as the membership change.
--- Purely additive: no existing function or trigger is replaced, no existing data is
--- changed. Idempotent (CREATE OR REPLACE FUNCTION, DROP TRIGGER IF EXISTS).
+-- Contents (all in the same transaction as the change that fires them):
+--   A. trigger on assignments (rules 1, 2)
+--   B. guard on events.target: upcoming events never keep a removed member or deleted group,
+--      including when a stale edit form saves them back (FP-156 resync then sees the clean target)
+--   C. trigger on members (rule 3)
+--   D. trigger on groups (rule 4)
+--   E. validate_event_event_type_id(): let C and D update an event whose type was soft-deleted
+--
+-- Only E replaces an existing function. No existing data is changed by applying this file.
+-- Idempotent (CREATE OR REPLACE FUNCTION, DROP TRIGGER IF EXISTS).
 -- Trigger functions need no EXECUTE grant at fire time, so EXECUTE is closed (FP-228).
+
+-- ---------------------------------------------------------------- A. group join and leave
 
 CREATE OR REPLACE FUNCTION public.sync_event_roster_on_group_assignment()
 RETURNS trigger
@@ -158,23 +193,255 @@ DROP TRIGGER IF EXISTS trigger_sync_event_roster_on_group_assignment ON public.a
 CREATE TRIGGER trigger_sync_event_roster_on_group_assignment
 AFTER INSERT OR UPDATE OF deleted_at ON public.assignments
 FOR EACH ROW EXECUTE FUNCTION public.sync_event_roster_on_group_assignment();
+
+-- ---------------------------------------------------------------- B. guard on events.target
+
+CREATE OR REPLACE FUNCTION public.strip_removed_from_event_target()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_catalog'
+AS $function$
+BEGIN
+  IF NEW.status NOT IN ('DRAFT', 'SCHEDULED') OR NEW.start_datetime <= now() THEN
+    RETURN NEW;
+  END IF;
+
+  IF jsonb_typeof(NEW.target->'member_ids') = 'array' THEN
+    NEW.target := jsonb_set(NEW.target, '{member_ids}', (
+      SELECT COALESCE(jsonb_agg(x.id ORDER BY x.ord), '[]'::jsonb)
+      FROM jsonb_array_elements_text(NEW.target->'member_ids') WITH ORDINALITY x(id, ord)
+      WHERE NOT EXISTS (
+        SELECT 1 FROM members m
+        WHERE m.tenant_id = NEW.tenant_id AND m.deleted_at IS NOT NULL AND m.id::text = x.id
+      )
+    ));
+  END IF;
+
+  IF jsonb_typeof(NEW.target->'group_ids') = 'array' THEN
+    NEW.target := jsonb_set(NEW.target, '{group_ids}', (
+      SELECT COALESCE(jsonb_agg(x.id ORDER BY x.ord), '[]'::jsonb)
+      FROM jsonb_array_elements_text(NEW.target->'group_ids') WITH ORDINALITY x(id, ord)
+      WHERE NOT EXISTS (
+        SELECT 1 FROM groups g
+        WHERE g.tenant_id = NEW.tenant_id AND g.deleted_at IS NOT NULL AND g.id::text = x.id
+      )
+    ));
+  END IF;
+
+  RETURN NEW;
+END;
+$function$;
+
+REVOKE EXECUTE ON FUNCTION public.strip_removed_from_event_target() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS trigger_strip_removed_from_event_target ON public.events;
+CREATE TRIGGER trigger_strip_removed_from_event_target
+BEFORE INSERT OR UPDATE OF target ON public.events
+FOR EACH ROW EXECUTE FUNCTION public.strip_removed_from_event_target();
+
+-- ---------------------------------------------------------------- C. member removed
+
+CREATE OR REPLACE FUNCTION public.remove_member_from_upcoming_events()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_catalog'
+AS $function$
+DECLARE
+  v_prev TEXT := current_setting('app.target_cleanup', true);
+BEGIN
+  DELETE FROM event_attendees ea
+  USING events e
+  WHERE ea.event_id = e.id
+    AND ea.tenant_id = NEW.tenant_id
+    AND ea.member_id = NEW.id
+    AND e.tenant_id = NEW.tenant_id
+    AND e.status IN ('DRAFT', 'SCHEDULED')
+    AND e.start_datetime > now();
+
+  -- Writing target fires the guard (B), which drops the removed member.
+  PERFORM set_config('app.target_cleanup', 'true', true);
+  UPDATE events SET target = events.target, updated_at = now()
+  WHERE events.tenant_id = NEW.tenant_id
+    AND events.status IN ('DRAFT', 'SCHEDULED')
+    AND events.start_datetime > now()
+    AND events.target->'member_ids' @> jsonb_build_array(NEW.id::text);
+  PERFORM set_config('app.target_cleanup', COALESCE(v_prev, ''), true);
+
+  RETURN NEW;
+END;
+$function$;
+
+REVOKE EXECUTE ON FUNCTION public.remove_member_from_upcoming_events() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS trigger_remove_member_from_upcoming_events ON public.members;
+CREATE TRIGGER trigger_remove_member_from_upcoming_events
+AFTER UPDATE OF deleted_at ON public.members
+FOR EACH ROW WHEN (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL)
+EXECUTE FUNCTION public.remove_member_from_upcoming_events();
+
+-- ---------------------------------------------------------------- D. group deleted
+
+CREATE OR REPLACE FUNCTION public.remove_group_from_upcoming_events()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_catalog'
+AS $function$
+DECLARE
+  v_prev TEXT := current_setting('app.target_cleanup', true);
+BEGIN
+  -- soft_delete_group_with_audit() marks the group first, then retires its memberships, so
+  -- they are still active here. Roster first: it needs the group still in the target.
+  DELETE FROM event_attendees ea
+  USING events e
+  WHERE ea.event_id = e.id
+    AND ea.tenant_id = NEW.tenant_id
+    AND e.tenant_id = NEW.tenant_id
+    AND e.status = 'SCHEDULED'
+    AND e.start_datetime > now()
+    AND e.target->'group_ids' @> jsonb_build_array(NEW.id::text)
+    AND EXISTS (
+      SELECT 1 FROM assignments a
+      WHERE a.tenant_id = NEW.tenant_id AND a.group_id = NEW.id AND a.member_id = ea.member_id
+        AND a.assignment_type = 'GROUP' AND a.deleted_at IS NULL
+    )
+    AND NOT COALESCE(e.target->'member_ids' @> jsonb_build_array(ea.member_id::text), FALSE)
+    AND NOT EXISTS (
+      SELECT 1 FROM assignments a2
+      WHERE a2.tenant_id = e.tenant_id
+        AND a2.member_id = ea.member_id
+        AND a2.assignment_type = 'GROUP'
+        AND a2.deleted_at IS NULL
+        AND a2.group_id <> NEW.id
+        AND e.target->'group_ids' @> jsonb_build_array(a2.group_id::text)
+    );
+
+  -- Writing target fires the guard (B), which drops the deleted group.
+  PERFORM set_config('app.target_cleanup', 'true', true);
+  UPDATE events SET target = events.target, updated_at = now()
+  WHERE events.tenant_id = NEW.tenant_id
+    AND events.status IN ('DRAFT', 'SCHEDULED')
+    AND events.start_datetime > now()
+    AND events.target->'group_ids' @> jsonb_build_array(NEW.id::text);
+  PERFORM set_config('app.target_cleanup', COALESCE(v_prev, ''), true);
+
+  RETURN NEW;
+END;
+$function$;
+
+REVOKE EXECUTE ON FUNCTION public.remove_group_from_upcoming_events() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS trigger_remove_group_from_upcoming_events ON public.groups;
+CREATE TRIGGER trigger_remove_group_from_upcoming_events
+AFTER UPDATE OF deleted_at ON public.groups
+FOR EACH ROW WHEN (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL)
+EXECUTE FUNCTION public.remove_group_from_upcoming_events();
+
+-- ---------------------------------------------------------------- E. event type check
+
+-- Unchanged except for the first block. Event types can be soft-deleted while events still use
+-- them, and this check runs on every event update: without the block, C or D would raise and
+-- the member removal or group deletion would fail. The bypass applies only while C or D is
+-- writing, and only when the event type itself is not changing.
+CREATE OR REPLACE FUNCTION public.validate_event_event_type_id()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_catalog'
+AS $function$
+BEGIN
+  IF TG_OP = 'UPDATE' AND current_setting('app.target_cleanup', true) = 'true' THEN
+    IF NEW.event_type_id = OLD.event_type_id AND NEW.tenant_id = OLD.tenant_id THEN
+      RETURN NEW;
+    END IF;
+  END IF;
+
+  -- No NULL guard needed: event_type_id is NOT NULL on the events table.
+  IF NOT EXISTS (
+    SELECT 1 FROM event_types
+    WHERE id = NEW.event_type_id AND tenant_id = NEW.tenant_id AND deleted_at IS NULL
+  ) THEN
+    RAISE EXCEPTION 'events.event_type_id % is invalid, soft-deleted, or belongs to a different tenant', NEW.event_type_id;
+  END IF;
+  RETURN NEW;
+END;
+$function$;
 ```
 
-Rollback (Joseph, SQL Editor, if ever needed; rosters already changed stay as they are):
+Rollback (Joseph, SQL Editor, if ever needed; rosters and targets already changed stay as they are):
 ```sql
 DROP TRIGGER IF EXISTS trigger_sync_event_roster_on_group_assignment ON public.assignments;
+DROP TRIGGER IF EXISTS trigger_strip_removed_from_event_target ON public.events;
+DROP TRIGGER IF EXISTS trigger_remove_member_from_upcoming_events ON public.members;
+DROP TRIGGER IF EXISTS trigger_remove_group_from_upcoming_events ON public.groups;
 DROP FUNCTION IF EXISTS public.sync_event_roster_on_group_assignment();
+DROP FUNCTION IF EXISTS public.strip_removed_from_event_target();
+DROP FUNCTION IF EXISTS public.remove_member_from_upcoming_events();
+DROP FUNCTION IF EXISTS public.remove_group_from_upcoming_events();
+-- The replaced validate_event_event_type_id() can stay: its bypass is never set once the above are gone.
 ```
 
 Verification query for Joseph after applying (the SQL Editor may hide NOTICE output):
 ```sql
-select tgname, tgenabled
-from pg_trigger
-where tgrelid = 'public.assignments'::regclass
-  and tgname = 'trigger_sync_event_roster_on_group_assignment';   -- expect 1 row, tgenabled = 'O'
+select tgname, tgenabled from pg_trigger
+where tgname in ('trigger_sync_event_roster_on_group_assignment', 'trigger_strip_removed_from_event_target',
+                 'trigger_remove_member_from_upcoming_events', 'trigger_remove_group_from_upcoming_events')
+order by 1;   -- expect 4 rows, tgenabled = 'O'
 
-select has_function_privilege('anon', 'public.sync_event_roster_on_group_assignment()', 'EXECUTE') as anon_can_run,
-       has_function_privilege('authenticated', 'public.sync_event_roster_on_group_assignment()', 'EXECUTE') as authenticated_can_run;   -- expect false, false
+select f, has_function_privilege('anon', f, 'EXECUTE') as anon_can_run,
+          has_function_privilege('authenticated', f, 'EXECUTE') as authenticated_can_run
+from unnest(array['public.sync_event_roster_on_group_assignment()', 'public.strip_removed_from_event_target()',
+                  'public.remove_member_from_upcoming_events()', 'public.remove_group_from_upcoming_events()']) f;   -- expect all false
+```
+
+## One-time cleanup of members removed earlier (proposed, NOT run)
+
+Count first (read-only, works before or after the migration):
+```sql
+-- A. roster rows for removed members on upcoming events
+select t.name as community, count(*) as roster_rows,
+       count(distinct ea.member_id) as removed_members, count(distinct ea.event_id) as events
+from event_attendees ea
+join events e on e.id = ea.event_id and e.tenant_id = ea.tenant_id
+join members m on m.id = ea.member_id and m.tenant_id = ea.tenant_id
+join tenants t on t.id = ea.tenant_id
+where m.deleted_at is not null and e.status in ('DRAFT', 'SCHEDULED') and e.start_datetime > now()
+group by t.id, t.name;
+
+-- B. removed members still named in upcoming targets
+select t.name as community, count(*) as named_entries,
+       count(distinct m.id) as removed_members, count(distinct e.id) as events
+from events e
+join members m on m.tenant_id = e.tenant_id and e.target->'member_ids' @> jsonb_build_array(m.id::text)
+join tenants t on t.id = e.tenant_id
+where m.deleted_at is not null and e.status in ('DRAFT', 'SCHEDULED') and e.start_datetime > now()
+group by t.id, t.name;
+```
+
+Cleanup. Run only after the migration is applied (it relies on the target guard). Safe to repeat. Removed rows are not recoverable, so save the output of A and B first. No audit entry is written. The same events also lose any deleted group still in their target.
+```sql
+begin;
+SELECT set_config('app.target_cleanup', 'true', true);
+
+DELETE FROM event_attendees ea
+USING events e, members m
+WHERE e.id = ea.event_id AND m.id = ea.member_id
+  AND e.tenant_id = ea.tenant_id AND m.tenant_id = ea.tenant_id
+  AND m.deleted_at IS NOT NULL
+  AND e.status IN ('DRAFT', 'SCHEDULED') AND e.start_datetime > now();
+
+UPDATE events e SET target = e.target, updated_at = now()
+WHERE e.status IN ('DRAFT', 'SCHEDULED') AND e.start_datetime > now()
+  AND EXISTS (
+    SELECT 1 FROM members m
+    WHERE m.tenant_id = e.tenant_id AND m.deleted_at IS NOT NULL
+      AND e.target->'member_ids' @> jsonb_build_array(m.id::text));
+
+SELECT set_config('app.target_cleanup', '', true);
+-- re-run queries A and B here: both should return no rows
+commit;
 ```
 
 ## Branch Name
@@ -185,7 +452,7 @@ FP-315: keep event roster in step with group join and leave
 
 ## Pull Request Description
 Plain GitHub markdown, no widgets. Include:
-- **What changed:** one trigger on `assignments` keeping `event_attendees` in step with group membership for SCHEDULED events that have not started (announcements included). Maps to each acceptance criterion of FP-315: (1) join adds to the right events only, (2) leave removes unless covered another way, (3) DRAFT/CANCELLED/started/ended/other-tenant/LEADER untouched, (4) idempotent, (5) RSVPs and attendance untouched, (6) `remove_member()` takes the member off upcoming rosters, (7) migration idempotent and tested locally, verification query given, (8) no audit or log change.
+- **What changed:** triggers keeping `event_attendees` and `events.target` in step with group membership, member removal and group deletion for upcoming events. Maps to each acceptance criterion of FP-315: (1) join adds to the right events only, (2) leave removes unless covered another way, (3) DRAFT/CANCELLED/started/ended/other-tenant/LEADER untouched, (4) idempotent, (5) RSVPs and attendance untouched, (6) `remove_member()` takes the member off upcoming rosters, (7) migration idempotent and tested locally, verification query given, (8) no audit or log change.
 - **Deviations from the DIP**, with reasons (credit any DIP claim you found wrong).
 - **Not tested:** the hosted databases, concurrent publish while someone joins (a publish and a join racing in separate transactions could in theory miss one person; the existing FP-156 resync has the same property), device behavior.
 - **Manual steps for Joseph (after he applies the migration):** in the Riverside test community: (1) note an upcoming SCHEDULED event that targets Everyone; (2) invite a throwaway address and accept; the new member must appear in that event's invited list and in the phone's event list after a refresh; (3) add the throwaway to a normal group that an upcoming event targets: the event appears; remove them from that group: it disappears; (4) remove the throwaway member: they no longer appear on upcoming events. Events already started or finished must not change.

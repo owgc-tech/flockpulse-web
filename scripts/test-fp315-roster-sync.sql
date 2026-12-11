@@ -1,4 +1,5 @@
--- FP-315: event_attendees follows group join and leave (migration 20261210000095).
+-- FP-315: event_attendees follows group join and leave (migration 20261210000095),
+-- and member removal and group deletion clean up upcoming events.
 --
 -- LOCAL DATABASE ONLY (CLAUDE.md, FP-263). An SQL file cannot call assertLocalDb(), so run it
 -- through the local container, which cannot reach a hosted project:
@@ -162,22 +163,7 @@ BEGIN
   INSERT INTO assignments (tenant_id, member_id, group_id, assignment_type) VALUES (ta, m1, g3, 'GROUP');
   PERFORM pg_temp.chk('T12 a deactivated member is never invited', pg_temp.roster(m1) = 'ev_past,ev_started');
 
-  -- T15: deleting a group retires its assignments, so the leave rule applies.
-  PERFORM pg_temp.member(ta, m6);
-  INSERT INTO assignments (tenant_id, member_id, group_id, assignment_type) VALUES (ta, m6, g3, 'GROUP');
-  PERFORM pg_temp.chk('T15 setup: member is on the G3 events', pg_temp.roster(m6) LIKE '%g3_only%');
-  PERFORM pg_temp.member(ta, m7);
-  PERFORM public.soft_delete_group_with_audit(g3, ta, m7);
-  PERFORM pg_temp.chk('T15 soft_delete_group_with_audit() takes members off that group''s upcoming events',
-                      pg_temp.roster(m6) = 'ev_announce,ev_future');
-
-  -- T16: current behaviour, per the "named in target.member_ids" exception.
-  PERFORM pg_temp.member(ta, m8);
-  PERFORM pg_temp.event(ta, 'g2_named', 'SCHEDULED', '7 days', ARRAY[g2], ARRAY[m8]);
-  INSERT INTO assignments (tenant_id, member_id, group_id, assignment_type) VALUES (ta, m8, g2, 'GROUP');
-  PERFORM public.remove_member(ta, m8, 'DEACTIVATED');
-  PERFORM pg_temp.chk('T16 a removed member named directly on an event STAYS on its roster',
-                      pg_temp.roster(m8) = 'g2_named');
+  -- T15 / T16 and the removal, deletion, target-edit and empty-target rules are in part 2.
 
   -- Tenant isolation, after everything above.
   PERFORM pg_temp.chk('T1 tenant B event never receives a tenant A member',
@@ -185,7 +171,7 @@ BEGIN
                       AND NOT EXISTS (SELECT 1 FROM event_attendees ea JOIN events e ON e.id = ea.event_id
                                       WHERE e.tenant_id <> ea.tenant_id));
 
-  -- T13 (PUBLIC is grantee 0 in the ACL)
+  -- T13 (PUBLIC is grantee 0 in the ACL); the three newer functions are checked in part 2
   PERFORM pg_temp.chk('T13 anon cannot execute', NOT has_function_privilege('anon', fn, 'EXECUTE'));
   PERFORM pg_temp.chk('T13 authenticated cannot execute', NOT has_function_privilege('authenticated', fn, 'EXECUTE'));
   PERFORM pg_temp.chk('T13 PUBLIC cannot execute',
@@ -193,6 +179,199 @@ BEGIN
                 WHERE p.oid = fn::regprocedure AND a.grantee = 0 AND a.privilege_type = 'EXECUTE'));
 END
 $test$;
+
+-- ================================================================ part 2: removal and deletion
+
+CREATE FUNCTION pg_temp.target(p_event uuid) RETURNS jsonb LANGUAGE sql AS
+$$ SELECT target FROM public.events WHERE id = p_event $$;
+
+CREATE FUNCTION pg_temp.tgt(p_groups uuid[], p_members uuid[] DEFAULT '{}') RETURNS jsonb LANGUAGE sql AS
+$$ SELECT jsonb_build_object('group_ids', to_jsonb(p_groups), 'member_ids', to_jsonb(p_members)) $$;
+
+CREATE FUNCTION pg_temp.invited(p_event uuid) RETURNS uuid[] LANGUAGE sql AS
+$$ SELECT COALESCE(array_agg(member_id ORDER BY member_id), '{}') FROM public.event_attendees WHERE event_id = p_event $$;
+
+CREATE FUNCTION pg_temp.sorted(VARIADIC p uuid[]) RETURNS uuid[] LANGUAGE sql AS
+$$ SELECT array_agg(x ORDER BY x) FROM unnest(p) x $$;
+
+DO $test2$
+DECLARE
+  t uuid := gen_random_uuid();  other uuid := gen_random_uuid();
+  ev uuid; ga uuid := gen_random_uuid(); gb uuid := gen_random_uuid(); gdead uuid := gen_random_uuid();
+  gt uuid := gen_random_uuid();
+  actor uuid; gone uuid; stay uuid; dual uuid; named uuid;
+  s_group uuid; s_named uuid; s_solo uuid; d_solo uuid; c_solo uuid; r_solo uuid; p_solo uuid; x_other uuid;
+  s_ga uuid; s_gab uuid; s_ga_named uuid; d_ga uuid; c_ga uuid; r_ga uuid; p_ga uuid;
+  e_edit uuid; e_empty uuid; d_empty uuid; typed_s uuid; typed_g uuid; v_type uuid; v_row record;
+  v_before jsonb; v_err text; v_version int;
+BEGIN
+  INSERT INTO tenants (id, name) VALUES (t, 'FP315 C'), (other, 'FP315 D');
+  SELECT id INTO ev FROM groups WHERE tenant_id = t AND system_key = 'EVERYONE';
+  INSERT INTO groups (id, tenant_id, name) VALUES (ga, t, 'GA'), (gb, t, 'GB'), (gdead, t, 'GDEAD'), (gt, t, 'GT');
+  INSERT INTO event_types (tenant_id, name, code) VALUES (t, 'FP315', 'FP315'), (other, 'FP315', 'FP315');
+  actor := pg_temp.member(t, gen_random_uuid());
+  gone  := pg_temp.member(t, gen_random_uuid());
+  stay  := pg_temp.member(t, gen_random_uuid());
+  dual  := pg_temp.member(t, gen_random_uuid());
+  named := pg_temp.member(t, gen_random_uuid());
+
+  -- ---------------- rule 3: removed from the community
+  s_group := pg_temp.event(t, 's_group', 'DRAFT', '5 days', ARRAY[ev]);
+  s_named := pg_temp.event(t, 's_named', 'DRAFT', '5 days', ARRAY[ev], ARRAY[gone, stay]);
+  s_solo  := pg_temp.event(t, 's_solo',  'DRAFT', '5 days', '{}', ARRAY[gone]);
+  UPDATE events SET status = 'SCHEDULED' WHERE id IN (s_group, s_named, s_solo);
+  d_solo := pg_temp.event(t, 'd_solo', 'DRAFT',     '5 days',   '{}', ARRAY[gone, stay]);
+  c_solo := pg_temp.event(t, 'c_solo', 'CANCELLED', '5 days',   '{}', ARRAY[gone]);
+  r_solo := pg_temp.event(t, 'r_solo', 'SCHEDULED', '-1 hour',  '{}', ARRAY[gone]);
+  p_solo := pg_temp.event(t, 'p_solo', 'SCHEDULED', '-10 days', '{}', ARRAY[gone]);
+  INSERT INTO event_attendees (tenant_id, event_id, member_id) VALUES (t, c_solo, gone), (t, r_solo, gone), (t, p_solo, gone);
+  x_other := pg_temp.event(other, 'x_other', 'SCHEDULED', '5 days', '{}', ARRAY[gone]);
+  PERFORM pg_temp.chk('R3 setup: member is on the upcoming rosters', gone = ANY(pg_temp.invited(s_solo)) AND gone = ANY(pg_temp.invited(s_group)));
+
+  PERFORM public.remove_member(t, gone, 'DEACTIVATED');
+
+  PERFORM pg_temp.chk('T16 removed member leaves an event they were named on (roster and target)',
+    NOT gone = ANY(pg_temp.invited(s_named)) AND pg_temp.target(s_named) = pg_temp.tgt(ARRAY[ev], ARRAY[stay]));
+  PERFORM pg_temp.chk('R3 removed member leaves an event invited by group', NOT gone = ANY(pg_temp.invited(s_group)));
+  PERFORM pg_temp.chk('R3 individuals-only SCHEDULED event: roster and target emptied',
+    pg_temp.invited(s_solo) = '{}' AND pg_temp.target(s_solo) = pg_temp.tgt('{}'));
+  PERFORM pg_temp.chk('R3 DRAFT target loses only the removed member', pg_temp.target(d_solo) = pg_temp.tgt('{}', ARRAY[stay]));
+  PERFORM pg_temp.chk('R3 others stay invited', stay = ANY(pg_temp.invited(s_named)) AND stay = ANY(pg_temp.invited(s_group)));
+  PERFORM pg_temp.chk('R3 CANCELLED, started and past events unchanged',
+    pg_temp.target(c_solo) = pg_temp.tgt('{}', ARRAY[gone]) AND pg_temp.invited(c_solo) = ARRAY[gone]
+    AND pg_temp.target(r_solo) = pg_temp.tgt('{}', ARRAY[gone]) AND pg_temp.invited(r_solo) = ARRAY[gone]
+    AND pg_temp.target(p_solo) = pg_temp.tgt('{}', ARRAY[gone]) AND pg_temp.invited(p_solo) = ARRAY[gone]);
+  PERFORM pg_temp.chk('R3 other tenant event unchanged', pg_temp.target(x_other) = pg_temp.tgt('{}', ARRAY[gone]));
+
+  -- ---------------- rule 4: group deleted
+  INSERT INTO assignments (tenant_id, member_id, group_id, assignment_type)
+  VALUES (t, stay, ga, 'GROUP'), (t, dual, ga, 'GROUP'), (t, dual, gb, 'GROUP'), (t, named, ga, 'GROUP');
+  s_ga       := pg_temp.event(t, 's_ga',       'DRAFT', '5 days', ARRAY[ga]);
+  s_gab      := pg_temp.event(t, 's_gab',      'DRAFT', '5 days', ARRAY[ga, gb]);
+  s_ga_named := pg_temp.event(t, 's_ga_named', 'DRAFT', '5 days', ARRAY[ga], ARRAY[named]);
+  UPDATE events SET status = 'SCHEDULED' WHERE id IN (s_ga, s_gab, s_ga_named);
+  d_ga := pg_temp.event(t, 'd_ga', 'DRAFT',     '5 days',   ARRAY[ga, gb]);
+  c_ga := pg_temp.event(t, 'c_ga', 'CANCELLED', '5 days',   ARRAY[ga]);
+  r_ga := pg_temp.event(t, 'r_ga', 'SCHEDULED', '-1 hour',  ARRAY[ga]);
+  p_ga := pg_temp.event(t, 'p_ga', 'SCHEDULED', '-10 days', ARRAY[ga]);
+  INSERT INTO event_attendees (tenant_id, event_id, member_id) VALUES (t, c_ga, stay), (t, r_ga, stay), (t, p_ga, stay);
+
+  PERFORM public.soft_delete_group_with_audit(ga, t, actor);
+
+  PERFORM pg_temp.chk('T15 deleted group: out of the target, members off the roster',
+    pg_temp.target(s_ga) = pg_temp.tgt('{}') AND pg_temp.invited(s_ga) = '{}');
+  PERFORM pg_temp.chk('R4 covered by another targeted group, stays; others go',
+    pg_temp.target(s_gab) = pg_temp.tgt(ARRAY[gb]) AND pg_temp.invited(s_gab) = ARRAY[dual]);
+  PERFORM pg_temp.chk('R4 covered by name, stays; others go',
+    pg_temp.target(s_ga_named) = pg_temp.tgt('{}', ARRAY[named]) AND pg_temp.invited(s_ga_named) = ARRAY[named]);
+  PERFORM pg_temp.chk('R4 DRAFT target loses the group', pg_temp.target(d_ga) = pg_temp.tgt(ARRAY[gb]));
+  PERFORM pg_temp.chk('R4 CANCELLED, started and past events unchanged',
+    pg_temp.target(c_ga) = pg_temp.tgt(ARRAY[ga]) AND pg_temp.invited(c_ga) = ARRAY[stay]
+    AND pg_temp.target(r_ga) = pg_temp.tgt(ARRAY[ga]) AND pg_temp.invited(r_ga) = ARRAY[stay]
+    AND pg_temp.target(p_ga) = pg_temp.tgt(ARRAY[ga]) AND pg_temp.invited(p_ga) = ARRAY[stay]);
+
+  -- ---------------- target edits (FP-156) with a stale form, and ordinary edits
+  e_edit := pg_temp.event(t, 'e_edit', 'DRAFT', '5 days', ARRAY[gb]);
+  UPDATE events SET status = 'SCHEDULED' WHERE id = e_edit;
+  PERFORM public.update_event_with_audit(e_edit, t,
+    jsonb_build_object('target', pg_temp.tgt(ARRAY[ga, gb], ARRAY[gone, stay])), actor);
+  PERFORM pg_temp.chk('FP-156 stale save cannot put back a removed member or deleted group',
+    pg_temp.target(e_edit) = pg_temp.tgt(ARRAY[gb], ARRAY[stay])
+    AND pg_temp.invited(e_edit) = pg_temp.sorted(dual, stay));
+  PERFORM public.update_event_with_audit(e_edit, t, jsonb_build_object('target', pg_temp.tgt('{}', ARRAY[named])), actor);
+  PERFORM pg_temp.chk('FP-156 ordinary target edit still resyncs the roster', pg_temp.invited(e_edit) = ARRAY[named]);
+  SELECT * INTO v_row FROM public.insert_event_with_audit(
+    t, (SELECT id FROM event_types WHERE tenant_id = t AND code = 'FP315'), 'ins', now() + interval '5 days',
+    now() + interval '6 days', 'Hall', '1 Test St', pg_temp.tgt(ARRAY[ga], ARRAY[gone]), NULL, NULL, NULL, NULL, NULL, NULL, false, actor);
+  PERFORM pg_temp.chk('FP-156 creating from a stale form drops them too', v_row.target = pg_temp.tgt('{}'));
+
+  -- ---------------- empty target
+  PERFORM public.update_event_with_audit(e_edit, t, jsonb_build_object('target', pg_temp.tgt('{}'), 'name', 'e_edit2'), actor);
+  PERFORM pg_temp.chk('EMPTY saving a SCHEDULED event with an empty target works',
+    pg_temp.target(e_edit) = pg_temp.tgt('{}') AND pg_temp.invited(e_edit) = '{}');
+  d_empty := pg_temp.event(t, 'd_empty', 'DRAFT', '5 days', '{}');
+  UPDATE events SET status = 'SCHEDULED' WHERE id = d_empty;
+  PERFORM pg_temp.chk('EMPTY publishing an empty DRAFT works and invites nobody', pg_temp.invited(d_empty) = '{}');
+
+  -- ---------------- soft-deleted event type must not block removal or group deletion
+  INSERT INTO event_types (tenant_id, name, code) VALUES (t, 'Old', 'OLD') RETURNING id INTO v_type;
+  typed_s := pg_temp.event(t, 'typed_s', 'DRAFT', '5 days', '{}', ARRAY[dual], v_type);
+  typed_g := pg_temp.event(t, 'typed_g', 'DRAFT', '5 days', ARRAY[gt], '{}', v_type);
+  UPDATE events SET status = 'SCHEDULED' WHERE id IN (typed_s, typed_g);
+  UPDATE event_types SET deleted_at = now() WHERE id = v_type;
+  v_err := NULL;
+  BEGIN
+    PERFORM public.remove_member(t, dual, 'DEACTIVATED');
+    PERFORM public.soft_delete_group_with_audit(gt, t, actor);
+  EXCEPTION WHEN OTHERS THEN v_err := SQLERRM;
+  END;
+  PERFORM pg_temp.chk('TYPE soft-deleted event type does not block removal or group deletion',
+    v_err IS NULL AND pg_temp.target(typed_s) = pg_temp.tgt('{}') AND pg_temp.target(typed_g) = pg_temp.tgt('{}'));
+  v_err := NULL;
+  BEGIN
+    UPDATE events SET name = 'x' WHERE id = typed_s;
+  EXCEPTION WHEN OTHERS THEN v_err := SQLERRM;
+  END;
+  PERFORM pg_temp.chk('TYPE the check still applies to every other update', v_err LIKE '%soft-deleted%');
+
+  PERFORM pg_temp.chk('T13 newer functions closed to anon and authenticated',
+    NOT EXISTS (SELECT 1 FROM unnest(ARRAY['strip_removed_from_event_target', 'remove_member_from_upcoming_events',
+                                           'remove_group_from_upcoming_events']) f, unnest(ARRAY['anon', 'authenticated']) r
+                WHERE has_function_privilege(r, 'public.' || f || '()', 'EXECUTE')));
+END
+$test2$;
+
+-- ================================================================ part 3: the proposed one-time cleanup
+-- Recreates the old state (removed members left behind) with the triggers off, then runs the
+-- cleanup statements from DIP-FP-315 as written there. Rolled back with everything else.
+
+ALTER TABLE public.members DISABLE TRIGGER trigger_remove_member_from_upcoming_events;
+ALTER TABLE public.events DISABLE TRIGGER trigger_strip_removed_from_event_target;
+
+DO $dirty$
+DECLARE t uuid := gen_random_uuid(); m uuid; e uuid;
+BEGIN
+  INSERT INTO tenants (id, name) VALUES (t, 'FP315 E');
+  INSERT INTO event_types (tenant_id, name, code) VALUES (t, 'FP315', 'FP315');
+  PERFORM pg_temp.member(t, gen_random_uuid());
+  m := pg_temp.member(t, gen_random_uuid());
+  e := pg_temp.event(t, 'dirty', 'DRAFT', '5 days', '{}', ARRAY[m]);
+  UPDATE events SET status = 'SCHEDULED' WHERE id = e;
+  PERFORM public.remove_member(t, m, 'DEACTIVATED');
+  PERFORM pg_temp.chk('CLEANUP setup: removed member left on roster and target',
+    pg_temp.invited(e) = ARRAY[m] AND pg_temp.target(e) = pg_temp.tgt('{}', ARRAY[m]));
+END
+$dirty$;
+
+ALTER TABLE public.members ENABLE TRIGGER trigger_remove_member_from_upcoming_events;
+ALTER TABLE public.events ENABLE TRIGGER trigger_strip_removed_from_event_target;
+
+-- cleanup begin
+SELECT set_config('app.target_cleanup', 'true', true);
+
+DELETE FROM event_attendees ea
+USING events e, members m
+WHERE e.id = ea.event_id AND m.id = ea.member_id
+  AND e.tenant_id = ea.tenant_id AND m.tenant_id = ea.tenant_id
+  AND m.deleted_at IS NOT NULL
+  AND e.status IN ('DRAFT', 'SCHEDULED') AND e.start_datetime > now();
+
+UPDATE events e SET target = e.target, updated_at = now()
+WHERE e.status IN ('DRAFT', 'SCHEDULED') AND e.start_datetime > now()
+  AND EXISTS (
+    SELECT 1 FROM members m
+    WHERE m.tenant_id = e.tenant_id AND m.deleted_at IS NOT NULL
+      AND e.target->'member_ids' @> jsonb_build_array(m.id::text));
+
+SELECT set_config('app.target_cleanup', '', true);
+-- cleanup end
+
+SELECT pg_temp.chk('CLEANUP nothing left on upcoming events',
+  NOT EXISTS (SELECT 1 FROM event_attendees ea JOIN events e ON e.id = ea.event_id JOIN members m ON m.id = ea.member_id
+              WHERE m.deleted_at IS NOT NULL AND e.status IN ('DRAFT', 'SCHEDULED') AND e.start_datetime > now())
+  AND NOT EXISTS (SELECT 1 FROM events e JOIN members m
+                    ON m.tenant_id = e.tenant_id AND e.target->'member_ids' @> jsonb_build_array(m.id::text)
+                  WHERE m.deleted_at IS NOT NULL AND e.status IN ('DRAFT', 'SCHEDULED') AND e.start_datetime > now()));
 
 SELECT CASE WHEN ok THEN 'PASS' ELSE 'FAIL' END AS result, name FROM fp315_result ORDER BY seq;
 
