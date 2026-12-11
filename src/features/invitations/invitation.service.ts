@@ -5,7 +5,7 @@ import { getTenantSettings } from '@/src/features/tenant/service';
 import { sendEmail } from '@/src/lib/email/mailer';
 import type { InvitationDisplayRow } from './invitation.types';
 import type { InvitationRow } from './invitation.types';
-import { blankAcceptedInvitationEmail } from './invitationEmail';
+import { keepInvitationEmailOnlyWhenPending } from './invitationEmail';
 import { isAuthUserNotFound } from '@/src/lib/auth/authUserNotFound';
 
 function serviceClient() {
@@ -170,8 +170,9 @@ export async function inviteMember(
 }
 
 export async function listInvitations(tenantId: string): Promise<InvitationDisplayRow[]> {
-  // FP-293: an accepted invitation no longer shows the person's email.
-  return blankAcceptedInvitationEmail(await listInvitationsWithNames(tenantId));
+  // FP-293 / FP-318: only a pending invitation carries the person's email. Accepted and
+  // revoked rows (including removal placeholders) never send one to the browser or the API.
+  return keepInvitationEmailOnlyWhenPending(await listInvitationsWithNames(tenantId));
 }
 
 export async function revokeInvitation(
