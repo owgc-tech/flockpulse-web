@@ -179,20 +179,24 @@ async function main() {
   }
   const rAdmin2 = await roster(upcoming, admin.token);
   check('...also absent for an Admin, and no blank-name rows', !(rAdmin2.rows ?? []).some((x) => x.member_id === m4.id || x.first_name === ''));
-  check('the attendee row itself is untouched (history kept)', ((await svc.from('event_attendees').select('member_id', { count: 'exact', head: true }).eq('member_id', m4.id)).count ?? 0) === 2);
+  // FP-315: removal takes the member off events that have not started; past rows stay as history.
+  const keptRows = must(await svc.from('event_attendees').select('event_id').eq('member_id', m4.id), 'kept rows') as { event_id: string }[];
+  check('the past attendee row is kept (history), the upcoming one is removed (FP-315)', eq(keptRows.map((r) => r.event_id), [past]));
 
   // ============================================================= web admin caller unchanged
   console.log('\n=== The web admin caller is unchanged');
   const afterUpcomingDefault = await getEventRoster(upcoming, T1);
-  check('getEventRoster(id, tenant) with no options still returns the removed member (as before the change, anonymized now) and does not redact', afterUpcomingDefault.some((r) => r.member_id === m4.id) && afterUpcomingDefault.find((r) => r.member_id === m2.id)?.rsvp_reason === 'M2 private reason' && afterUpcomingDefault.length === beforeUpcomingDefault.length);
-  const removedRow = afterUpcomingDefault.find((r) => r.member_id === m4.id);
+  check('getEventRoster(id, tenant) with no options no longer returns the removed member for an upcoming event (FP-315) and does not redact', !afterUpcomingDefault.some((r) => r.member_id === m4.id) && afterUpcomingDefault.find((r) => r.member_id === m2.id)?.rsvp_reason === 'M2 private reason' && afterUpcomingDefault.length === beforeUpcomingDefault.length - 1);
+  const removedRow = (await getEventRoster(past, T1)).find((r) => r.member_id === m4.id);
   check("...the removed member's row is the anonymous 'Deactivated User' one FP-235 left, with the guest count intact", removedRow?.first_name === 'Deactivated' && removedRow?.last_name === 'User' && removedRow?.guest_count === 2);
   check('...same for a past event', (await getEventRoster(past, T1)).length === beforePastDefault.length && (await getEventRoster(past, T1)).some((r) => r.member_id === m4.id));
   const scoped = await getEventRoster(upcoming, T1, leaderA.id);
   check('the FP-95 leader scoping argument still works (only that leader\'s assigned members)', eq(scoped.map((r) => r.member_id), [m3.id]));
   check('...and a cross-tenant id still throws NOT_FOUND', await getEventRoster(t2event, T1).then(() => false, (e) => (e as { code?: string }).code === 'NOT_FOUND'));
   const adminView = await roster(upcoming, admin.token, '?view=admin');
-  check('the web admin page\'s read (?view=admin) as an Admin: full roster INCLUDING the removed member, every reason', adminView.status === 200 && adminView.rows?.some((r) => r.member_id === m4.id) === true && eq(reasons(adminView.rows), allReasons) && adminView.rows?.length === beforeAdminView.rows?.length);
+  check('the web admin page\'s read (?view=admin) of an upcoming event: removed member gone (FP-315), every reason', adminView.status === 200 && adminView.rows?.some((r) => r.member_id === m4.id) === false && eq(reasons(adminView.rows), allReasons) && adminView.rows?.length === (beforeAdminView.rows?.length ?? 0) - 1);
+  const adminPastView = await roster(past, admin.token, '?view=admin');
+  check('...of a past event: full roster INCLUDING the removed member', adminPastView.status === 200 && adminPastView.rows?.some((r) => r.member_id === m4.id) === true);
   const leaderView = await roster(upcoming, leaderA.token, '?view=admin');
   check("...as a Leader: scoped to their own assigned members, as before (FP-95)", leaderView.status === 200 && eq((leaderView.rows ?? []).map((r) => r.member_id), [m3.id]));
   const memberView = await roster(upcoming, m1.token, '?view=admin');
