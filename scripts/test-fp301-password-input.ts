@@ -2,11 +2,15 @@
 // Covered here: the server-rendered initial markup, and a source scan of app/ and src/.
 // NOT auto-tested: the click toggle itself (hidden <-> visible, value kept). There is no DOM test framework in
 // this repo, so that is a manual step for Joseph (see the PR description).
+// Pure: calls assertLocalDb with allowUnset (FP-263, FP-316).
 import fs from 'node:fs';
 import path from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import PasswordInput from '../src/components/PasswordInput';
+import { assertLocalDb } from './lib/assert-local-db';
+
+assertLocalDb(undefined, { allowUnset: true });
 
 let failed = 0;
 let ran = 0;
