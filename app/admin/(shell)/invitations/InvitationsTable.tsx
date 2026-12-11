@@ -2,6 +2,7 @@
 
 import { useState, useTransition, useEffect } from 'react';
 import type { InvitationDisplayRow, InvitationStatus } from '@/src/features/invitations/invitation.types';
+import { invitationInvitee } from '@/src/features/invitations/invitationInvitee';
 
 interface Props {
   initialInvitations: InvitationDisplayRow[];
@@ -104,7 +105,7 @@ export default function InvitationsTable({ initialInvitations, token, tenantName
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-zinc-100 dark:border-zinc-800">
-                <th className="px-4 py-3 text-left font-medium text-zinc-500 dark:text-zinc-400">Email</th>
+                <th className="px-4 py-3 text-left font-medium text-zinc-500 dark:text-zinc-400">Invitee</th>
                 <th className="px-4 py-3 text-left font-medium text-zinc-500 dark:text-zinc-400">Role</th>
                 <th className="px-4 py-3 text-left font-medium text-zinc-500 dark:text-zinc-400">Group</th>
                 <th className="px-4 py-3 text-left font-medium text-zinc-500 dark:text-zinc-400">Status</th>
@@ -115,38 +116,48 @@ export default function InvitationsTable({ initialInvitations, token, tenantName
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-              {visible.map(inv => (
-                <tr key={inv.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-900">
-                  <td className="px-4 py-3 text-zinc-900 dark:text-zinc-100">{inv.status === 'ACCEPTED' ? 'Joined' : inv.email}</td>
-                  <td className="px-4 py-3 text-zinc-700 dark:text-zinc-300">{inv.role_display_name}</td>
-                  <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">{inv.group_name ?? '—'}</td>
-                  <td className="px-4 py-3">
-                    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_CLASSES[inv.status]}`}>
-                      {STATUS_LABELS[inv.status]}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">{inv.inviter_name}</td>
-                  <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">
-                    {new Date(inv.invited_at).toLocaleDateString()}
-                  </td>
-                  <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">
-                    {inv.responded_at ? new Date(inv.responded_at).toLocaleDateString() : '—'}
-                  </td>
-                  {canManage && (
-                    <td className="px-4 py-3">
-                      {inv.status === 'PENDING' && (
-                        <button
-                          onClick={() => handleRevoke(inv.id, inv.email)}
-                          disabled={revoking === inv.id || isPending}
-                          className="rounded px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-950"
-                        >
-                          {revoking === inv.id ? 'Revoking…' : 'Revoke'}
-                        </button>
+              {visible.map(inv => {
+                // FP-318: the name for an accepted row, the email only while pending.
+                const invitee = invitationInvitee(inv, canManage);
+                return (
+                  <tr key={inv.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-900">
+                    <td className={`px-4 py-3 ${invitee.muted ? 'text-zinc-500 dark:text-zinc-400' : 'text-zinc-900 dark:text-zinc-100'}`}>
+                      {invitee.href ? (
+                        <a href={invitee.href} className="underline-offset-2 hover:underline">{invitee.text}</a>
+                      ) : (
+                        invitee.text
                       )}
                     </td>
-                  )}
-                </tr>
-              ))}
+                    <td className="px-4 py-3 text-zinc-700 dark:text-zinc-300">{inv.role_display_name}</td>
+                    <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">{inv.group_name ?? '—'}</td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_CLASSES[inv.status]}`}>
+                        {STATUS_LABELS[inv.status]}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">{inv.inviter_name}</td>
+                    <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">
+                      {new Date(inv.invited_at).toLocaleDateString()}
+                    </td>
+                    <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">
+                      {inv.responded_at ? new Date(inv.responded_at).toLocaleDateString() : '—'}
+                    </td>
+                    {canManage && (
+                      <td className="px-4 py-3">
+                        {inv.status === 'PENDING' && (
+                          <button
+                            onClick={() => handleRevoke(inv.id, inv.email)}
+                            disabled={revoking === inv.id || isPending}
+                            className="rounded px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-950"
+                          >
+                            {revoking === inv.id ? 'Revoking…' : 'Revoke'}
+                          </button>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
