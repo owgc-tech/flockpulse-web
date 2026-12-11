@@ -5,8 +5,13 @@
 // Next.js never overwrites a variable that is already set in the process environment with a
 // value from .env.local, so the hosted values in .env.local are ignored. This script never
 // writes a file, never reads .env.local, and never prints a key (only the host).
+//
+// FP-313: the Mailtrap and Geocodio variables are set to blank values in the same child process
+// environment (scripts/lib/dev-local-env.mjs), so .env.local cannot supply them either: a local
+// run sends no real email and makes no paid address lookups. Only their names are printed.
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { buildDevLocalEnv } from './lib/dev-local-env.mjs';
 
 // Keep in step with LOCAL_HOSTS in scripts/lib/assert-local-db.ts (scripts/test-fp263-local-guard.ts checks it).
 const LOCAL_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
@@ -48,17 +53,12 @@ if (!isLocalSupabaseUrl(apiUrl)) {
 }
 
 console.log(`dev:local: using the local Supabase at ${new URL(apiUrl).host} (not .env.local)`);
+console.log('dev:local: email sending (Mailtrap) and address checks (Geocodio) are off; their settings are blank');
 
 const nextBin = createRequire(import.meta.url).resolve('next/dist/bin/next');
 const child = spawn(process.execPath, [nextBin, 'dev'], {
   stdio: 'inherit',
-  env: {
-    ...process.env,
-    NEXT_PUBLIC_SUPABASE_URL: apiUrl,
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: anonKey,
-    SUPABASE_SERVICE_ROLE_KEY: serviceKey,
-    NEXT_PUBLIC_SITE_URL: 'http://localhost:3000',
-  },
+  env: buildDevLocalEnv(process.env, { apiUrl, anonKey, serviceKey }),
 });
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => child.kill(sig));
 child.on('exit', (code) => process.exit(code ?? 0));
