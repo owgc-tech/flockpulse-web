@@ -6,6 +6,7 @@ import { sendEmail } from '@/src/lib/email/mailer';
 import type { InvitationDisplayRow } from './invitation.types';
 import type { InvitationRow } from './invitation.types';
 import { blankAcceptedInvitationEmail } from './invitationEmail';
+import { isAuthUserNotFound } from '@/src/lib/auth/authUserNotFound';
 
 function serviceClient() {
   return createClient(
@@ -199,8 +200,13 @@ export async function revokeInvitation(
   // while the Auth credential is gone — blocks registration, the safe failure mode.
   // If DB updated first and deleteUser() failed, the invite would appear REVOKED while
   // the Auth credential still exists — registrant could still complete registration.
+  //
+  // FP-289: a login that is already gone (deleted outside the app, or never copied
+  // over when a database was refreshed) counts as deleted. Nobody can complete
+  // registration with a login that does not exist, so moving on to step 2 is still
+  // the safe direction. Any other Auth error stops here and the invitation stays PENDING.
   const { error: deleteError } = await db.auth.admin.deleteUser(invitation.auth_user_id);
-  if (deleteError) {
+  if (deleteError && !isAuthUserNotFound(deleteError)) {
     const err = new Error(`Failed to delete Auth user: ${deleteError.message}`) as Error & { code: string };
     err.code = 'DELETE_USER_FAILED';
     throw err;
