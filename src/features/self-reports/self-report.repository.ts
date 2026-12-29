@@ -68,6 +68,34 @@ export async function getExistingSelfReport(
   return (count ?? 0) > 0;
 }
 
+// FP-334: the exact text shown when attendance is already recorded, in both directions.
+export const ATTENDANCE_ALREADY_RECORDED_MESSAGE = 'Attendance for this event has already been recorded.';
+
+export async function getExistingAttendance(
+  tenantId: string,
+  eventId: string,
+  memberId: string
+): Promise<boolean> {
+  const { count } = await serviceClient()
+    .from('attendance')
+    .select('id', { count: 'exact', head: true })
+    .eq('tenant_id', tenantId)
+    .eq('event_id', eventId)
+    .eq('member_id', memberId);
+
+  return (count ?? 0) > 0;
+}
+
+// FP-334: a database trigger refuses a report when attendance was recorded in the meantime.
+function mapAttendanceRecordedError(error: { message?: string }): never {
+  if ((error.message ?? '').includes('ATTENDANCE_ALREADY_RECORDED')) {
+    const err = new Error(ATTENDANCE_ALREADY_RECORDED_MESSAGE) as Error & { code: string };
+    err.code = 'SELF_REPORT_ALREADY_SUBMITTED';
+    throw err;
+  }
+  throw error;
+}
+
 export async function insertSelfReportYes(
   tenantId: string,
   eventId: string,
@@ -83,7 +111,7 @@ export async function insertSelfReportYes(
     p_star_rating: starRating,
   });
 
-  if (error) throw error;
+  if (error) mapAttendanceRecordedError(error);
 
   const row = Array.isArray(data) ? data[0] : data;
   return row as SelfReportRow;
@@ -102,7 +130,7 @@ export async function callSubmitSelfReportNo(
     p_reason: reason,
   });
 
-  if (error) throw error;
+  if (error) mapAttendanceRecordedError(error);
 
   const row = Array.isArray(data) ? data[0] : data;
   return row as { self_report_id: string; attendance_id: string; submitted_at: string };
@@ -179,6 +207,18 @@ export async function getPendingSelfReports(
 
     if (reportsError) throw reportsError;
     reportedEventIds = new Set((existingReports ?? []).map((r: { event_id: string }) => r.event_id));
+
+    // FP-334: an event also leaves the list once attendance is recorded for this member
+    // (by a Leader or Admin on their behalf, or by an override).
+    const { data: recordedRows, error: recordedError } = await db
+      .from('attendance')
+      .select('event_id')
+      .eq('tenant_id', tenantId)
+      .eq('member_id', memberId)
+      .in('event_id', completed.map((e) => e.id));
+
+    if (recordedError) throw recordedError;
+    for (const r of (recordedRows ?? []) as { event_id: string }[]) reportedEventIds.add(r.event_id);
   }
 
   let acknowledgedEventIds = new Set<string>();
