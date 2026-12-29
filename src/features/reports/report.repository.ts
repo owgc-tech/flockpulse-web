@@ -3,6 +3,7 @@ import { getGroupMembers } from '@/src/features/assignments/service';
 import { isAdminTier, type Role } from '@/src/lib/auth/middleware';
 import { orderAnonymousFeedback } from './anonymous-feedback';
 import { memberDisplayName } from '@/src/features/members/memberDisplay';
+import { deriveSlotAttendance } from './derivedAbsence';
 
 function serviceClient() {
   return createClient(
@@ -357,6 +358,8 @@ interface EligibleAttendanceRow {
   member_id: string;
   start_datetime: string;
   attendance_status: 'ATTENDED' | 'DID_NOT_ATTEND' | null;
+  // FP-323: true when DID_NOT_ATTEND was derived (never self-reported by lock), not recorded.
+  derived_absence?: boolean;
 }
 
 // Shared raw fetcher behind FP-129's yearly matrix and FP-130's date-range
@@ -366,13 +369,17 @@ interface EligibleAttendanceRow {
 // bulk get_events_effective_statuses() RPC (service_role-only) rather than
 // N calls to the per-event get_event_effective_status().
 //
-// A member-event slot with no attendance row yet — COMPLETED but not yet
-// LOCKED, member not yet confirmed — comes back with attendance_status:
-// null. Per the DIP's Grounding Check, this is a genuine "pending" state:
-// callers must exclude it from both numerator and denominator rather than
-// forcing it into either bucket. It self-corrects once the event reaches
-// LOCKED, where no_self_report_auto has already resolved every remaining
-// slot to DID_NOT_ATTEND.
+// A member-event slot with no attendance row comes back with attendance_status:
+// null (pending) and callers exclude it from both numerator and denominator.
+// FP-323: nothing writes an attendance row for a member who never reports (the lock
+// is only a time rule), so on a LOCKED event a slot with no attendance row, no
+// self-report and an active member is DERIVED here as DID_NOT_ATTEND (derived_absence
+// true). It is computed on every run and never saved. Slots on COMPLETED events that
+// are still open, "Yes" self-reports a leader has not confirmed, and removed members
+// stay null (pending, excluded). Both callers read the result, so they agree.
+//
+// Every read this depends on is paged (the API caps a response at 1000 rows). A cut-off
+// attendance read would now turn real ATTENDED rows into derived absences.
 async function getEligibleAttendanceRows(
   tenantId: string,
   filters: EligibleAttendanceFilters
@@ -403,49 +410,140 @@ async function getEligibleAttendanceRows(
   });
   if (statusError) throw statusError;
 
-  const eligibleEventIds = ((statusRows ?? []) as { event_id: string; effective_status: string }[])
-    .filter((r) => r.effective_status === 'COMPLETED' || r.effective_status === 'LOCKED')
-    .map((r) => r.event_id);
+  const eligibleStatusRows = ((statusRows ?? []) as { event_id: string; effective_status: string }[])
+    .filter((r) => r.effective_status === 'COMPLETED' || r.effective_status === 'LOCKED');
+  const eligibleEventIds = eligibleStatusRows.map((r) => r.event_id);
   if (eligibleEventIds.length === 0) return [];
+  // FP-323: events whose attendance window has closed.
+  const lockedEventIds = new Set(
+    eligibleStatusRows.filter((r) => r.effective_status === 'LOCKED').map((r) => r.event_id)
+  );
+
+  // FP-323: read every page (the API caps one response at 1000 rows, supabase/config.toml max_rows).
+  // Ordered by id so pages do not overlap or skip.
+  const PAGE = 1000;
+  async function pageAll<T>(
+    build: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>
+  ): Promise<T[]> {
+    const out: T[] = [];
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await build(from, from + PAGE - 1);
+      if (error) throw error;
+      const page = (data ?? []) as T[];
+      out.push(...page);
+      if (page.length < PAGE) break;
+    }
+    return out;
+  }
+  const chunk = <T,>(items: T[], size: number): T[][] => {
+    const chunks: T[][] = [];
+    for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size));
+    return chunks;
+  };
 
   const startDatetimeByEvent = new Map<string, string>();
   for (const e of candidateEvents) startDatetimeByEvent.set(e.id, e.start_datetime);
 
-  let attendeeQuery = db
-    .from('event_attendees')
-    .select('event_id, member_id')
-    .eq('tenant_id', tenantId)
-    .in('event_id', eligibleEventIds);
+  // A fresh query per page: the builder appends to its URL on every call, so it is not reused.
+  const buildAttendeeQuery = () => {
+    let q = db
+      .from('event_attendees')
+      .select('event_id, member_id')
+      .eq('tenant_id', tenantId)
+      .in('event_id', eligibleEventIds);
+    if (filters.memberIdFilter) q = q.in('member_id', filters.memberIdFilter);
+    return q;
+  };
 
-  if (filters.memberIdFilter) attendeeQuery = attendeeQuery.in('member_id', filters.memberIdFilter);
-
-  const { data: attendeeRows, error: attendeeError } = await attendeeQuery;
-  if (attendeeError) throw attendeeError;
-  if (!attendeeRows || attendeeRows.length === 0) return [];
-
-  const slots = attendeeRows as { event_id: string; member_id: string }[];
+  const slots = await pageAll<{ event_id: string; member_id: string }>(
+    (from, to) => buildAttendeeQuery().order('id', { ascending: true }).range(from, to)
+  );
+  if (slots.length === 0) return [];
   const slotEventIds = [...new Set(slots.map((s) => s.event_id))];
   const slotMemberIds = [...new Set(slots.map((s) => s.member_id))];
 
-  const { data: attendanceRows, error: attendanceError } = await db
-    .from('attendance')
-    .select('event_id, member_id, attendance_status')
-    .eq('tenant_id', tenantId)
-    .in('event_id', slotEventIds)
-    .in('member_id', slotMemberIds);
-  if (attendanceError) throw attendanceError;
+  const attendanceRows = await pageAll<{
+    event_id: string;
+    member_id: string;
+    attendance_status: 'ATTENDED' | 'DID_NOT_ATTEND';
+  }>((from, to) =>
+    db
+      .from('attendance')
+      .select('event_id, member_id, attendance_status')
+      .eq('tenant_id', tenantId)
+      .in('event_id', slotEventIds)
+      .in('member_id', slotMemberIds)
+      .order('id', { ascending: true })
+      .range(from, to)
+  );
 
   const attendanceMap = new Map<string, 'ATTENDED' | 'DID_NOT_ATTEND'>();
-  for (const r of (attendanceRows ?? []) as { event_id: string; member_id: string; attendance_status: 'ATTENDED' | 'DID_NOT_ATTEND' }[]) {
+  for (const r of attendanceRows) {
     attendanceMap.set(`${r.event_id}:${r.member_id}`, r.attendance_status);
   }
 
-  return slots.map((slot) => ({
-    event_id: slot.event_id,
-    member_id: slot.member_id,
-    start_datetime: startDatetimeByEvent.get(slot.event_id) ?? '',
-    attendance_status: attendanceMap.get(`${slot.event_id}:${slot.member_id}`) ?? null,
-  }));
+  // FP-323: only slots on LOCKED events with no attendance row can become derived absences.
+  const unrecordedLocked = slots.filter(
+    (s) => lockedEventIds.has(s.event_id) && !attendanceMap.has(`${s.event_id}:${s.member_id}`)
+  );
+
+  const selfReported = new Set<string>();
+  const activeMemberIds = new Set<string>();
+  if (unrecordedLocked.length > 0) {
+    const affectedEventIds = [...new Set(unrecordedLocked.map((s) => s.event_id))];
+    const affectedMemberIds = [...new Set(unrecordedLocked.map((s) => s.member_id))];
+    const affectedMemberSet = new Set(affectedMemberIds);
+
+    // Anyone who self-reported (Yes or No) has a row here, so a pending "Yes" is never counted absent.
+    // Filtered by event in chunks (short URLs); the member filter is applied in memory below.
+    for (const eventChunk of chunk(affectedEventIds, 200)) {
+      const reports = await pageAll<{ event_id: string; member_id: string }>((from, to) =>
+        db
+          .from('member_attendance_reports')
+          .select('event_id, member_id')
+          .eq('tenant_id', tenantId)
+          .in('event_id', eventChunk)
+          .order('id', { ascending: true })
+          .range(from, to)
+      );
+      for (const r of reports) {
+        if (affectedMemberSet.has(r.member_id)) selfReported.add(`${r.event_id}:${r.member_id}`);
+      }
+    }
+
+    // Only active (not removed) members gain a derived absence.
+    for (const memberChunk of chunk(affectedMemberIds, 200)) {
+      const memberRows = await pageAll<{ id: string; deleted_at: string | null }>((from, to) =>
+        db
+          .from('members')
+          .select('id, deleted_at')
+          .eq('tenant_id', tenantId)
+          .in('id', memberChunk)
+          .order('id', { ascending: true })
+          .range(from, to)
+      );
+      for (const m of memberRows) {
+        if (m.deleted_at === null) activeMemberIds.add(m.id);
+      }
+    }
+  }
+
+  return slots.map((slot) => {
+    const key = `${slot.event_id}:${slot.member_id}`;
+    const { status, derived } = deriveSlotAttendance({
+      recorded: attendanceMap.get(key) ?? null,
+      isLocked: lockedEventIds.has(slot.event_id),
+      hasSelfReport: selfReported.has(key),
+      isActiveMember: activeMemberIds.has(slot.member_id),
+    });
+    return {
+      event_id: slot.event_id,
+      member_id: slot.member_id,
+      start_datetime: startDatetimeByEvent.get(slot.event_id) ?? '',
+      attendance_status: status,
+      ...(derived && { derived_absence: true }),
+    };
+  });
 }
 
 function roundToOneDecimal(present: number, absent: number): number | null {
