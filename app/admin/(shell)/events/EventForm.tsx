@@ -37,6 +37,11 @@ interface Props {
   // FP-220-adj-1: tenants.task_assignment_limit — caps the task assignment pickers
   // below (not Target audience, which is intentionally uncapped).
   taskAssignmentLimit: number;
+  // FP-335: tenants.feedback_enabled. The per-event checkbox below is shown only while this is
+  // true. This form is only reachable by the event's owner or Admin tier (the edit page
+  // redirects everyone else; on create the caller becomes the owner), which is the same rule
+  // the server enforces for the switch.
+  communityFeedbackEnabled: boolean;
 }
 
 function toLocalInputValue(iso: string): string {
@@ -45,7 +50,7 @@ function toLocalInputValue(iso: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export default function EventForm({ token, eventTypes, groups, members, initialEvent, isAdmin, taskAssignmentLimit }: Props) {
+export default function EventForm({ token, eventTypes, groups, members, initialEvent, isAdmin, taskAssignmentLimit, communityFeedbackEnabled }: Props) {
   const router = useRouter();
   const isEdit = !!initialEvent;
 
@@ -116,6 +121,9 @@ export default function EventForm({ token, eventTypes, groups, members, initialE
   // the only UI surface for this; the actual guest_count input lives on
   // mobile's RSVP screen, gated on this value.
   const [guestsAllowed, setGuestsAllowed] = useState(initialEvent?.guests_allowed ?? false);
+
+  // FP-335: this event's own feedback switch. Default ON for a new event.
+  const [feedbackEnabled, setFeedbackEnabled] = useState(initialEvent?.feedback_enabled ?? true);
 
   // DIP-FP-120-web: online meeting — additive to the still-required physical
   // location above, never a replacement. Tracked-Zoom and freeform-other are
@@ -428,6 +436,13 @@ export default function EventForm({ token, eventTypes, groups, members, initialE
     const effectiveLocationAddress = isAnnouncement ? 'N/A' : locationAddress;
     const effectiveTarget = isAnnouncement ? { group_ids: [], member_ids: [] } : { group_ids: groupIds, member_ids: memberIds };
 
+    // FP-335: sent only while the checkbox is shown (community ON, not an Announcement), and on
+    // edit only when it changed, so saving other fields never touches the switch.
+    const showFeedbackSwitch = communityFeedbackEnabled && !isAnnouncement;
+    const feedbackField = showFeedbackSwitch && (!isEdit || feedbackEnabled !== initialEvent!.feedback_enabled)
+      ? { feedbackEnabled }
+      : {};
+
     const payload = useSeries
       ? {
           eventTypeId,
@@ -442,6 +457,9 @@ export default function EventForm({ token, eventTypes, groups, members, initialE
           mode: repeatMode,
           count: repeatMode === 'COUNT' ? repeatCount : undefined,
           untilDate: repeatMode === 'UNTIL' ? new Date(repeatUntil).toISOString() : undefined,
+          // FP-335: unlike guestsAllowed, the series endpoint takes this one, so the checkbox is
+          // honest for a new series (every event of it gets the value).
+          ...feedbackField,
         }
       : {
           eventTypeId,
@@ -468,6 +486,7 @@ export default function EventForm({ token, eventTypes, groups, members, initialE
           // above — not templated onto series-generated occurrences. Also meaningless
           // for Announcements (no RSVP flow), so false whenever isAnnouncement.
           guestsAllowed: isAnnouncement ? false : guestsAllowed,
+          ...feedbackField,
         };
 
     try {
@@ -770,6 +789,13 @@ export default function EventForm({ token, eventTypes, groups, members, initialE
         <label className="flex items-center gap-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">
           <input type="checkbox" checked={guestsAllowed} onChange={e => setGuestsAllowed(e.target.checked)} />
           Guests Allowed <span className="font-normal text-zinc-400 dark:text-zinc-500">(members can RSVP with a guest headcount)</span>
+        </label>
+      )}
+
+      {communityFeedbackEnabled && !isAnnouncement && (
+        <label className="flex items-center gap-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          <input type="checkbox" checked={feedbackEnabled} onChange={e => setFeedbackEnabled(e.target.checked)} />
+          Ask for feedback after this event
         </label>
       )}
 

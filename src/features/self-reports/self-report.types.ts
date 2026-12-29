@@ -52,4 +52,9 @@ export interface PendingSelfReportRow {
   event_start_datetime: string;
   event_end_datetime: string;
   event_location_name: string;
+  // FP-335: the EFFECTIVE feedback setting for this event (community on and event on).
+  // false means the phone must not show the rating and comment fields. Announcement rows
+  // carry false. Additive: an older phone ignores it, and a phone that finds it missing
+  // treats it as true.
+  feedback_enabled: boolean;
 }

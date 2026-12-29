@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { validateTalkIdForEvent } from '@/src/features/formation/talk.service';
 import { validateEventTypeId, cancelEvent } from './service';
+import { callSetEventsFeedbackEnabled, getEventFeedbackInfo } from '@/src/features/event-feedback/event-feedback.repository';
 import { computeOccurrenceDates } from './event.types';
 import type { SeriesFrequency, OccurrenceDates, EventTarget, CancelRemainingResult } from './event.types';
 
@@ -21,6 +22,10 @@ export interface CreateEventSeriesInput {
   locationAddress: string;
   target: EventTarget;
   talkId?: string | null;
+  // FP-335: when false, every event of the new series is saved with feedback off (one call,
+  // all new ids). The route is Admin tier only, so the caller may always set it. Ignored for
+  // Announcements.
+  feedbackEnabled?: boolean;
   actorMemberId?: string | null;
 }
 
@@ -66,7 +71,17 @@ export async function createEventSeries(input: CreateEventSeriesInput) {
   }
 
   const row = Array.isArray(data) ? data[0] : data;
-  return row as { series_id: string; event_ids: string[] };
+  const result = row as { series_id: string; event_ids: string[] };
+
+  // FP-335: a second call after the series is saved. If it fails the series exists with the
+  // default (on) and the error is returned so the Admin can retry.
+  if (input.feedbackEnabled === false) {
+    const info = result.event_ids[0] ? await getEventFeedbackInfo(input.tenantId, result.event_ids[0]) : null;
+    if (info && !info.is_announcement) {
+      await callSetEventsFeedbackEnabled(input.tenantId, result.event_ids, false, input.actorMemberId ?? null);
+    }
+  }
+  return result;
 }
 
 export interface ConvertEventToSeriesInput {
@@ -77,6 +92,8 @@ export interface ConvertEventToSeriesInput {
   frequency: SeriesFrequency;
   mode: 'COUNT' | 'UNTIL';
   countOrUntil: number | Date;
+  // FP-335: the new siblings inherit the SOURCE event's feedback switch (the SQL function
+  // creates them with the column default, true). The source event keeps its own value.
   actorMemberId?: string | null;
 }
 
@@ -129,7 +146,16 @@ export async function convertEventToSeries(input: ConvertEventToSeriesInput) {
   }
 
   const row = Array.isArray(data) ? data[0] : data;
-  return row as { series_id: string; event_ids: string[] };
+  const result = row as { series_id: string; event_ids: string[] };
+
+  // FP-335: copy the source event's switch to the new siblings (event_ids[0] is the source).
+  // Only when it is off; a second call after the series is saved, retryable by the Admin.
+  const info = await getEventFeedbackInfo(input.tenantId, input.eventId);
+  if (info && !info.is_announcement && info.feedback_enabled === false) {
+    const siblings = result.event_ids.filter((id) => id !== input.eventId);
+    await callSetEventsFeedbackEnabled(input.tenantId, siblings, false, input.actorMemberId ?? null);
+  }
+  return result;
 }
 
 // FP-68: reuses cancelEvent() (FP-65) per row — explicitly not a new bulk-write mechanism.

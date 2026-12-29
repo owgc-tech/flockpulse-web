@@ -51,7 +51,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
         <div className="mb-6">
           <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">Edit event</h1>
         </div>
-        <EventForm token={token} eventTypes={eventTypes} groups={groups ?? []} members={members ?? []} initialEvent={event} isAdmin={isAdminTier(role)} taskAssignmentLimit={tenantSettings.task_assignment_limit} />
+        <EventForm token={token} eventTypes={eventTypes} groups={groups ?? []} members={members ?? []} initialEvent={event} isAdmin={isAdminTier(role)} taskAssignmentLimit={tenantSettings.task_assignment_limit} communityFeedbackEnabled={tenantSettings.feedback_enabled} />
       </div>
     </div>
   );

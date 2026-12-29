@@ -44,6 +44,7 @@ export default async function CommunityPage() {
           initialInviteEmailBody={settings.invite_email_body}
           initialTimezone={settings.timezone}
           initialTaskAssignmentLimit={settings.task_assignment_limit}
+          initialFeedbackEnabled={settings.feedback_enabled}
           canEdit={isAdminTier(role)}
         />
       </div>

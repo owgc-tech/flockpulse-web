@@ -29,8 +29,8 @@ interface Props {
 const inputClass =
   'rounded-lg border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500';
 
-const ENTITY_TYPE_OPTIONS = ['rsvp', 'self_report', 'attendance', 'event', 'group', 'report_export'];
-const ACTION_OPTIONS = ['create', 'update', 'confirm', 'reject', 'cancel', 'auto_resolve', 'admin_override', 'leader_confirm', 'leader_reject', 'leader_on_behalf', 'export'];
+const ENTITY_TYPE_OPTIONS = ['rsvp', 'self_report', 'attendance', 'event', 'group', 'report_export', 'tenant'];
+const ACTION_OPTIONS = ['create', 'update', 'confirm', 'reject', 'cancel', 'auto_resolve', 'admin_override', 'leader_confirm', 'leader_reject', 'leader_on_behalf', 'feedback_setting', 'export'];
 
 export default function AuditLogBrowser({ members, token }: Props) {
   const [entityType, setEntityType] = useState('');
