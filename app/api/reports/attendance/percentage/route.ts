@@ -60,7 +60,8 @@ export async function GET(req: NextRequest) {
         maxPercent: maxPercent.value,
       });
       // data stays an array (existing shape, FP-320 export); meta is a new sibling key.
-      return NextResponse.json({ data, meta });
+      // FP-329: MEMBER rows now carry absence reasons (personal text), so this response must never be cached.
+      return NextResponse.json({ data, meta }, { headers: { 'Cache-Control': 'no-store' } });
     } catch (err: unknown) {
       const code = (err as { code?: string }).code;
       if (code) return errorResponse(code, (err as Error).message, code === 'FORBIDDEN_ROLE' ? 403 : 400);

@@ -1,7 +1,8 @@
 // FP-322: pure, client-safe helpers for the absence card on the Attendance % report. No imports.
 //
-// Reasons are personal text. They are shown on screen only: never written to the audit log, the
-// CSV export, logs or Jira.
+// Reasons are personal text. They appear on screen (the absence card) and in two CSV exports (FP-329:
+// Attendance % Member "Absence reasons", Attendance Detail "Reason"). They are never written to the audit
+// log, logs or Jira.
 
 export const NO_REPORT_REASON = 'Did not self-report, therefore no reason';
 
