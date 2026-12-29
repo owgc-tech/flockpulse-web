@@ -23,6 +23,7 @@ export interface ReportExportAuditInput {
     date_to?: string;
     granularity?: (typeof GRANULARITIES)[number];
     event_type_ids?: string[];
+    max_percent?: number; // FP-321
   };
 }
 
@@ -84,6 +85,13 @@ export function validateReportExportAudit(body: unknown): ReportExportAuditValid
           return fail(`event_type_ids must be an array of up to ${MAX_EVENT_TYPE_IDS} UUIDs`);
         }
         out.event_type_ids = value as string[];
+        break;
+      case 'max_percent':
+        // FP-321: a finite number from 0 to 100, never text.
+        if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100) {
+          return fail('max_percent must be a number from 0 to 100');
+        }
+        out.max_percent = value;
         break;
       default:
         return fail(`Unknown filter: ${key}`);

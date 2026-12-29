@@ -16,6 +16,7 @@ export interface ExportFilters {
   date_to?: string;
   granularity?: 'MEMBER' | 'GROUP' | 'COMMUNITY';
   event_type_ids?: string[];
+  max_percent?: number; // FP-321
 }
 
 export interface ExportTable {
