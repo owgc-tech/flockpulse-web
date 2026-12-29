@@ -66,14 +66,8 @@ const NAV: NavItem[] = [
       { href: '/admin/training', label: 'Courses', adminOnly: true },
     ],
   },
-  {
-    label: 'Reports',
-    children: [
-      { href: '/admin/reports/rsvp', label: 'RSVP Report', adminOnly: false },
-      { href: '/admin/reports/attendance', label: 'Attendance Report', adminOnly: false },
-      { href: '/admin/audit-logs', label: 'Audit Logs', adminOnly: true },
-    ],
-  },
+  { href: '/admin/reports', label: 'Reports', adminOnly: false },
+  { href: '/admin/audit-logs', label: 'Audit Logs', adminOnly: true },
   {
     href: '/admin/restore',
     label: 'Record Restorations',
@@ -130,7 +124,7 @@ export default function AdminSidebar({ role }: { role: Role }) {
   }
 
   return (
-    <aside className="flex w-56 flex-shrink-0 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
+    <aside className="flex w-56 overflow-y-auto flex-shrink-0 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
       <nav className="flex flex-col gap-0.5 p-3">
         {nav.map(item => {
           if (isLabelGroup(item)) {

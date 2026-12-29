@@ -6,6 +6,8 @@ import {
   getAttendanceReport as getAttendanceReportRepo,
   getAttendanceMatrixByEventType as getAttendanceMatrixByEventTypeRepo,
   getAttendancePercentage as getAttendancePercentageRepo,
+  listActiveMemberLabels as listActiveMemberLabelsRepo,
+  getAbsenceDetails as getAbsenceDetailsRepo,
   getDashboardEventTypes as getDashboardEventTypesRepo,
   getDashboardEventsForType as getDashboardEventsForTypeRepo,
   getDefaultDashboardEvent as getDefaultDashboardEventRepo,
@@ -24,6 +26,12 @@ import {
   type DefaultDashboardEvent,
   type DashboardStatsResult,
 } from './report.repository';
+import type { AbsenceItem } from './absenceReasons';
+import {
+  computeNoDataMembers,
+  filterAtOrBelow,
+  type AttendancePercentageMeta,
+} from './attendanceThreshold';
 
 function serviceError(code: string, message: string): Error & { code: string } {
   const err = new Error(message) as Error & { code: string };
@@ -102,6 +110,61 @@ export async function getAttendancePercentage(
 
   const leaderScopedMemberIds = await resolveLeaderScope(tenantId, callerId, callerRole);
   return getAttendancePercentageRepo(tenantId, { ...filters, leaderScopedMemberIds });
+}
+
+// FP-321: the Attendance % report with an optional "at or below" filter and the "no data" list.
+// Calls getAttendancePercentage above unchanged, so Leader scoping and the COMMUNITY + Leader
+// FORBIDDEN_ROLE rule stay exactly as they are. Percent math is untouched. meta is null for COMMUNITY.
+export async function getAttendancePercentageReport(
+  tenantId: string,
+  callerId: string,
+  callerRole: Role,
+  filters: Omit<AttendancePercentageFilters, 'leaderScopedMemberIds'> & { maxPercent?: number }
+): Promise<{ rows: AttendancePercentageRow[]; meta: AttendancePercentageMeta | null }> {
+  const { maxPercent, ...baseFilters } = filters;
+  const rows = await getAttendancePercentage(tenantId, callerId, callerRole, baseFilters);
+
+  if (baseFilters.granularity === 'COMMUNITY') {
+    if (maxPercent !== undefined) {
+      throw serviceError('VALIDATION_ERROR', 'max_percent does not apply to COMMUNITY granularity');
+    }
+    return { rows, meta: null };
+  }
+
+  let meta: AttendancePercentageMeta;
+  if (baseFilters.granularity === 'MEMBER') {
+    // Same scope the percentage itself used: null for Admin-tier, the assigned members for Leader-tier.
+    const scope = await resolveLeaderScope(tenantId, callerId, callerRole);
+    const scopedMembers = await listActiveMemberLabelsRepo(tenantId, scope);
+    const items = computeNoDataMembers(scopedMembers, rows.map((r) => r.key));
+    meta = { total_with_data: rows.length, no_data: { kind: 'member', count: items.length, items } };
+  } else {
+    const items = rows
+      .filter((r) => r.percent === null)
+      .map((r) => ({ key: r.key, label: r.label }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+    meta = {
+      total_with_data: rows.length - items.length,
+      no_data: { kind: 'group', count: items.length, items },
+    };
+  }
+
+  return { rows: maxPercent !== undefined ? filterAtOrBelow(rows, maxPercent) : rows, meta };
+}
+
+// FP-322: the absences behind one member's Absent number (date, event, reason). Same scope rule as
+// every report here: Admin-tier is unrestricted, a Leader may only ask about their assigned members.
+export async function getAbsenceDetailsForMember(
+  tenantId: string,
+  callerId: string,
+  callerRole: Role,
+  filters: { memberId: string; dateFrom: string; dateTo: string; eventTypeIds?: string[] }
+): Promise<AbsenceItem[]> {
+  const scope = await resolveLeaderScope(tenantId, callerId, callerRole);
+  if (scope !== null && !scope.includes(filters.memberId)) {
+    throw serviceError('FORBIDDEN_SCOPE', 'This member is not assigned to you');
+  }
+  return getAbsenceDetailsRepo(tenantId, filters);
 }
 
 // DIP-FP-182-web: mobile Dashboard tab. Thin pass-throughs — no
