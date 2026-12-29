@@ -211,7 +211,8 @@ export async function getDefaultDashboardEvent(
 }
 
 export async function getDashboardStats(
-  tenantId: string, callerId: string, callerRole: Role, eventId: string
+  tenantId: string, callerId: string, callerRole: Role, eventId: string,
+  options?: { includeHidden?: boolean }
 ): Promise<DashboardStatsResult> {
-  return getDashboardStatsRepo(tenantId, callerId, callerRole, eventId);
+  return getDashboardStatsRepo(tenantId, callerId, callerRole, eventId, options);
 }

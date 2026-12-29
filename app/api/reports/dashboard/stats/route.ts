@@ -20,7 +20,10 @@ export async function GET(req: NextRequest) {
     if (!eventId) return errorResponse('MISSING_PARAM', 'event_id query param required', 400);
 
     try {
-      const stats = await getDashboardStats(ctx.tenantId, ctx.memberId, ctx.role, eventId);
+      // FP-333: include_hidden=true only has an effect for Admin tier; everyone else gets the
+      // default response (no error, nothing extra).
+      const includeHidden = req.nextUrl.searchParams.get('include_hidden') === 'true';
+      const stats = await getDashboardStats(ctx.tenantId, ctx.memberId, ctx.role, eventId, { includeHidden });
       return NextResponse.json({ data: stats });
     } catch (err: unknown) {
       const code = (err as { code?: string }).code;
