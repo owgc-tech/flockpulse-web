@@ -31,9 +31,9 @@ export default async function InvitationsPage() {
   const canManage = isAdminTier(role);
 
   return (
-    <div className="px-6 py-8">
-      <div className="mx-auto max-w-4xl">
-        <div className="mb-6 flex items-center justify-between">
+    <div className="px-4 py-8 md:px-6">
+      <div className="mx-auto max-w-6xl">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">Invitations</h1>
             <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
