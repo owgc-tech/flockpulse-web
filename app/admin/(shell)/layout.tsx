@@ -4,6 +4,7 @@ import { getTenantSettings } from '@/src/features/tenant/service';
 import { getMyProfile } from '@/src/features/members/service';
 import { getAcceptanceRequired } from '@/src/features/legal/acceptance.service';
 import AdminSidebar from '@/src/components/admin/AdminSidebar';
+import AdminNavDrawer from '@/src/components/admin/AdminNavDrawer';
 import CommunityBanner from '@/src/components/admin/CommunityBanner';
 import UserAvatarMenu from '@/src/components/admin/UserAvatarMenu';
 import AdminFooter from '@/src/components/admin/AdminFooter';
@@ -63,14 +64,17 @@ export default async function AdminShellLayout({ children }: { children: React.R
   }
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-zinc-50 dark:bg-black">
+    <div className="flex h-screen supports-[height:100dvh]:h-dvh flex-col overflow-hidden bg-zinc-50 dark:bg-black">
       <div className="relative">
         <CommunityBanner
           name={settings?.name ?? null}
           logoUrl={settings?.logo_url ?? null}
           tagline={settings?.tagline ?? null}
         />
-        <div className="absolute right-6 top-1/2 z-30 -translate-y-1/2">
+        <div className="absolute left-3 top-1/2 z-30 -translate-y-1/2 md:hidden">
+          <AdminNavDrawer role={role} />
+        </div>
+        <div className="absolute right-3 top-1/2 z-30 -translate-y-1/2 md:right-6">
           <UserAvatarMenu
             firstName={profile?.first_name ?? null}
             lastName={profile?.last_name ?? null}
