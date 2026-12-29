@@ -3,6 +3,8 @@
 import { useState, useTransition } from 'react';
 import { filterByLocalDate } from '@/src/lib/dateFilter';
 import { memberDisplayName } from '@/src/features/members/memberDisplay';
+import { formatEventDate } from '@/src/lib/dateFormat';
+import { buildRsvpDetailExport, type ExportPayload } from '@/src/features/reports/reportExport';
 
 interface Option {
   id: string;
@@ -50,12 +52,15 @@ interface Props {
   groups: Option[];
   members: MemberOption[];
   token: string;
+  // FP-320: dates are shown in the community's timezone; the export payload goes to the Reports shell.
+  timeZone: string;
+  onResult: (payload: ExportPayload | null) => void;
 }
 
 const selectClass =
   'rounded-lg border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500';
 
-export default function RsvpReportBrowser({ events, groups, members, token }: Props) {
+export default function RsvpReportBrowser({ events, groups, members, token, timeZone, onResult }: Props) {
   const [eventId, setEventId] = useState('');
   const [eventDate, setEventDate] = useState('');
   const [groupId, setGroupId] = useState('');
@@ -100,20 +105,35 @@ export default function RsvpReportBrowser({ events, groups, members, token }: Pr
           setLoadError(detailBody?.error?.message ?? 'Failed to load RSVP report');
           setRows(null);
           setSummaryRows(null);
+          onResult(null);
           return;
         }
         if (!summaryRes.ok) {
           setLoadError(summaryBody?.error?.message ?? 'Failed to load RSVP summary');
           setRows(null);
           setSummaryRows(null);
+          onResult(null);
           return;
         }
-        setRows(detailBody.data as RsvpReportRow[]);
+        const detailRows = detailBody.data as RsvpReportRow[];
+        setRows(detailRows);
         setSummaryRows(summaryBody.data as RsvpReportSummaryRow[]);
+        // The export is the member-level detail table only, with the filters of THIS run.
+        onResult({
+          reportKey: 'rsvp',
+          ...buildRsvpDetailExport(detailRows, timeZone),
+          filters: {
+            ...(eventId && { event_id: eventId }),
+            ...(groupId && { group_id: groupId }),
+            ...(memberId && { member_id: memberId }),
+          },
+          rowCount: detailRows.length,
+        });
       } catch {
         setLoadError('Failed to load RSVP report');
         setRows(null);
         setSummaryRows(null);
+        onResult(null);
       }
     });
   }
@@ -196,7 +216,7 @@ export default function RsvpReportBrowser({ events, groups, members, token }: Pr
               {summaryRows.map((row) => (
                 <tr key={row.event_id} className="border-t border-zinc-100 dark:border-zinc-800">
                   <td className="px-4 py-2 text-zinc-700 dark:text-zinc-300">{row.event_name}</td>
-                  <td className="px-4 py-2 text-zinc-700 dark:text-zinc-300">{new Date(row.event_start_datetime).toLocaleDateString()}</td>
+                  <td className="px-4 py-2 text-zinc-700 dark:text-zinc-300">{formatEventDate(row.event_start_datetime, timeZone)}</td>
                   <td className="px-4 py-2 font-medium text-green-600 dark:text-green-400">{row.yes_count}</td>
                   <td className="px-4 py-2 font-medium text-zinc-700 dark:text-zinc-300">{row.total_guests}</td>
                   <td className="px-4 py-2 font-medium text-red-600 dark:text-red-400">{row.no_count}</td>
@@ -225,7 +245,7 @@ export default function RsvpReportBrowser({ events, groups, members, token }: Pr
               {rows.map((row) => (
                 <tr key={`${row.event_id}:${row.member_id}`} className="border-t border-zinc-100 dark:border-zinc-800">
                   <td className="px-4 py-2 text-zinc-700 dark:text-zinc-300">{row.event_name}</td>
-                  <td className="px-4 py-2 text-zinc-700 dark:text-zinc-300">{new Date(row.event_start_datetime).toLocaleDateString()}</td>
+                  <td className="px-4 py-2 text-zinc-700 dark:text-zinc-300">{formatEventDate(row.event_start_datetime, timeZone)}</td>
                   <td className="px-4 py-2 text-zinc-700 dark:text-zinc-300">{row.first_name} {row.last_name}</td>
                   <td className="px-4 py-2">
                     <span

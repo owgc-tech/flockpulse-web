@@ -66,14 +66,8 @@ const NAV: NavItem[] = [
       { href: '/admin/training', label: 'Courses', adminOnly: true },
     ],
   },
-  {
-    label: 'Reports',
-    children: [
-      { href: '/admin/reports/rsvp', label: 'RSVP Report', adminOnly: false },
-      { href: '/admin/reports/attendance', label: 'Attendance Report', adminOnly: false },
-      { href: '/admin/audit-logs', label: 'Audit Logs', adminOnly: true },
-    ],
-  },
+  { href: '/admin/reports', label: 'Reports', adminOnly: false },
+  { href: '/admin/audit-logs', label: 'Audit Logs', adminOnly: true },
   {
     href: '/admin/restore',
     label: 'Record Restorations',
