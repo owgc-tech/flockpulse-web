@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { getGroupMembers } from '@/src/features/assignments/service';
 import { isAdminTier, type Role } from '@/src/lib/auth/middleware';
 import { orderAnonymousFeedback } from './anonymous-feedback';
+import { memberDisplayName } from '@/src/features/members/memberDisplay';
 
 function serviceClient() {
   return createClient(
@@ -684,6 +685,36 @@ export async function getAttendancePercentage(
     absent,
     percent: roundToOneDecimal(present, absent),
   }];
+}
+
+// FP-321: active (not soft-deleted) members of the tenant with a display label, for the Attendance %
+// "no data" list. memberIds null means every active member (Admin-tier); an array limits the list
+// to those ids (Leader-tier scope); an empty array returns [] without a query.
+export async function listActiveMemberLabels(
+  tenantId: string,
+  memberIds: string[] | null
+): Promise<{ id: string; label: string }[]> {
+  if (memberIds !== null && memberIds.length === 0) return [];
+
+  const db = serviceClient();
+  const PAGE = 1000;
+  const out: { id: string; label: string }[] = [];
+  for (let from = 0; ; from += PAGE) {
+    let q = db
+      .from('members')
+      .select('id, first_name, last_name')
+      .eq('tenant_id', tenantId)
+      .is('deleted_at', null)
+      .order('id', { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (memberIds !== null) q = q.in('id', memberIds);
+    const { data, error } = await q;
+    if (error) throw error;
+    const page = (data ?? []) as { id: string; first_name: string | null; last_name: string | null }[];
+    for (const m of page) out.push({ id: m.id, label: memberDisplayName(m) });
+    if (page.length < PAGE) break;
+  }
+  return out;
 }
 
 // ── DIP-FP-182-web: mobile Dashboard tab ─────────────────────────────────

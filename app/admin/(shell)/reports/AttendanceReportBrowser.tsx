@@ -12,6 +12,7 @@ import {
   type AttendanceReportStatus,
   type ExportPayload,
 } from '@/src/features/reports/reportExport';
+import { parseMaxPercent, type AttendancePercentageMeta } from '@/src/features/reports/attendanceThreshold';
 
 interface Option {
   id: string;
@@ -265,7 +266,11 @@ export function AttendancePercentageReport({ eventTypes, token, onResult }: Even
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [granularity, setGranularity] = useState<AttendanceGranularity>('MEMBER');
+  const [maxPercent, setMaxPercent] = useState('');
   const [rows, setRows] = useState<AttendancePercentageRow[] | null>(null);
+  // FP-321: who has no data, and what the run that produced `rows` used (the inputs can change afterwards).
+  const [meta, setMeta] = useState<AttendancePercentageMeta | null>(null);
+  const [ranWith, setRanWith] = useState<{ maxPercent?: number; granularity: AttendanceGranularity } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -275,6 +280,13 @@ export function AttendancePercentageReport({ eventTypes, token, onResult }: Even
       setLoadError('Start and end date are required');
       return;
     }
+    // FP-321: the threshold only applies to Member and Group; an empty box means no filter.
+    const parsedMax = granularity === 'COMMUNITY' ? ({ ok: true, value: undefined } as const) : parseMaxPercent(maxPercent);
+    if (!parsedMax.ok) {
+      setLoadError(parsedMax.message);
+      return;
+    }
+    const usedMax = parsedMax.value;
     setLoadError(null);
     setHasSearched(true);
     startTransition(async () => {
@@ -283,6 +295,7 @@ export function AttendancePercentageReport({ eventTypes, token, onResult }: Even
       params.set('date_to', dateTo);
       params.set('granularity', granularity);
       for (const id of eventTypeIds) params.append('event_type_id', id);
+      if (usedMax !== undefined) params.set('max_percent', String(usedMax));
 
       try {
         const res = await fetch(`/api/reports/attendance/percentage?${params.toString()}`, {
@@ -292,26 +305,40 @@ export function AttendancePercentageReport({ eventTypes, token, onResult }: Even
         if (!res.ok) {
           setLoadError(body?.error?.message ?? 'Failed to load attendance percentage');
           setRows(null);
+          setMeta(null);
           onResult(null);
           return;
         }
         const data = body.data as AttendancePercentageRow[];
         setRows(data);
+        setMeta((body.meta ?? null) as AttendancePercentageMeta | null);
+        setRanWith({ maxPercent: usedMax, granularity });
         onResult({
           reportKey: 'attendance-percentage',
           ...buildAttendancePercentageExport(data, granularity),
-          filters: { date_from: dateFrom, date_to: dateTo, granularity, event_type_ids: eventTypeIds },
+          filters: {
+            date_from: dateFrom,
+            date_to: dateTo,
+            granularity,
+            event_type_ids: eventTypeIds,
+            ...(usedMax !== undefined && { max_percent: usedMax }),
+          },
           rowCount: data.length,
         });
       } catch {
         setLoadError('Failed to load attendance percentage');
         setRows(null);
+        setMeta(null);
         onResult(null);
       }
     });
   }
 
   const labelHeader = granularity === 'MEMBER' ? 'Member' : granularity === 'GROUP' ? 'Group' : 'Community';
+
+  // FP-321: wording follows the run that produced the rows, not the inputs as they are now.
+  const noun = ranWith?.granularity === 'GROUP' ? 'groups' : 'members';
+  const usedMaxText = ranWith?.maxPercent !== undefined ? `${ranWith.maxPercent}%` : '';
 
   return (
     <div>
@@ -334,13 +361,32 @@ export function AttendancePercentageReport({ eventTypes, token, onResult }: Even
                     type="radio"
                     name="attendance-percentage-granularity"
                     checked={granularity === g}
-                    onChange={() => setGranularity(g)}
+                    onChange={() => {
+                      setGranularity(g);
+                      if (g === 'COMMUNITY') setMaxPercent('');
+                    }}
                   />
                   {g === 'MEMBER' ? 'Member' : g === 'GROUP' ? 'Group' : 'Community'}
                 </label>
               ))}
             </div>
           </div>
+          {granularity !== 'COMMUNITY' && (
+            <div className="flex flex-col gap-1">
+              <label htmlFor="attendance-percentage-max" className="text-xs text-zinc-500">Show only at or below (%)</label>
+              <input
+                id="attendance-percentage-max"
+                type="number"
+                min={0}
+                max={100}
+                step="any"
+                placeholder="e.g. 75"
+                value={maxPercent}
+                onChange={(e) => setMaxPercent(e.target.value)}
+                className={`${inputClass} w-36`}
+              />
+            </div>
+          )}
           <EventTypeCheckboxList eventTypes={eventTypes} selected={eventTypeIds} onChange={setEventTypeIds} />
           <button
             onClick={handleRun}
@@ -360,7 +406,17 @@ export function AttendancePercentageReport({ eventTypes, token, onResult }: Even
         )}
 
         {hasSearched && !isPending && rows && rows.length === 0 && (
-          <p className="py-8 text-center text-sm text-zinc-400">No attendance records match these filters.</p>
+          <p className="py-8 text-center text-sm text-zinc-400">
+            {ranWith?.maxPercent !== undefined && meta && meta.total_with_data > 0
+              ? `No ${noun} are at or below ${usedMaxText} in this date range.`
+              : 'No attendance records match these filters.'}
+          </p>
+        )}
+
+        {rows && rows.length > 0 && ranWith?.maxPercent !== undefined && meta && (
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            Showing {rows.length} of {meta.total_with_data} {noun} at or below {usedMaxText}
+          </p>
         )}
 
         {rows && rows.length > 0 && (
@@ -386,6 +442,24 @@ export function AttendancePercentageReport({ eventTypes, token, onResult }: Even
               </tbody>
             </table>
           </div>
+        )}
+
+        {hasSearched && !isPending && rows && meta && meta.no_data.count > 0 && (
+          <details className="rounded-xl border border-zinc-200 dark:border-zinc-800">
+            <summary className="cursor-pointer select-none px-4 py-3 text-sm font-medium text-zinc-700 dark:text-zinc-300">
+              {meta.no_data.count === 1
+                ? `1 ${meta.no_data.kind} has no data`
+                : `${meta.no_data.count} ${meta.no_data.kind === 'group' ? 'groups' : 'members'} have no data`}
+            </summary>
+            <div className="border-t border-zinc-200 px-4 py-3 dark:border-zinc-800">
+              <p className="mb-2 text-xs text-zinc-500">No completed event with a recorded outcome in this date range.</p>
+              <ul className="flex flex-col gap-0.5 text-sm text-zinc-700 dark:text-zinc-300">
+                {meta.no_data.items.map((item) => (
+                  <li key={item.key}>{item.label}</li>
+                ))}
+              </ul>
+            </div>
+          </details>
         )}
       </div>
     </div>

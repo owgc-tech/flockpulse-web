@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAuth, requireRole, errorResponse } from '@/src/lib/auth/middleware';
-import { getAttendancePercentage } from '@/src/features/reports/report.service';
+import { getAttendancePercentageReport } from '@/src/features/reports/report.service';
+import { parseMaxPercent } from '@/src/features/reports/attendanceThreshold';
 import { listGroups } from '@/src/features/groups/service';
 import { getTenantSettings } from '@/src/features/tenant/service';
 import type { AttendanceGranularity } from '@/src/features/reports/report.repository';
@@ -27,6 +28,12 @@ export async function GET(req: NextRequest) {
       return errorResponse('VALIDATION_ERROR', 'granularity must be MEMBER, GROUP, or COMMUNITY', 400);
     }
 
+    // FP-321: optional "at or below" filter, applied here in the API so the CSV export matches the screen.
+    const maxPercent = parseMaxPercent(req.nextUrl.searchParams.get('max_percent'));
+    if (!maxPercent.ok) {
+      return errorResponse('VALIDATION_ERROR', maxPercent.message, 400);
+    }
+
     try {
       // GROUP granularity breaks the result down by every group in the
       // tenant, so the full group list is resolved here rather than
@@ -43,15 +50,17 @@ export async function GET(req: NextRequest) {
         ? (await getTenantSettings(ctx.tenantId)).name
         : undefined;
 
-      const data = await getAttendancePercentage(ctx.tenantId, ctx.memberId, ctx.role, {
+      const { rows: data, meta } = await getAttendancePercentageReport(ctx.tenantId, ctx.memberId, ctx.role, {
         eventTypeIds: eventTypeIds.length > 0 ? eventTypeIds : undefined,
         dateFrom,
         dateTo,
         granularity,
         groups,
         communityName,
+        maxPercent: maxPercent.value,
       });
-      return NextResponse.json({ data });
+      // data stays an array (existing shape, FP-320 export); meta is a new sibling key.
+      return NextResponse.json({ data, meta });
     } catch (err: unknown) {
       const code = (err as { code?: string }).code;
       if (code) return errorResponse(code, (err as Error).message, code === 'FORBIDDEN_ROLE' ? 403 : 400);
