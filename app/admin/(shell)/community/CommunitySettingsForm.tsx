@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from 'react';
 import {
   updateCommunityDetailsAction, updateCommunityNameAction, updateCommunityRsvpSettingsAction,
-  updateCommunityInviteEmailAction, updateCommunityTimezoneAction, updateCommunityTaskAssignmentLimitAction, uploadLogoAction,
+  updateCommunityInviteEmailAction, updateCommunityTimezoneAction, updateCommunityTaskAssignmentLimitAction, updateCommunityFeedbackAction, uploadLogoAction,
 } from './actions';
 import RichTextEditor from './RichTextEditor';
 
@@ -27,6 +27,8 @@ interface Props {
   initialTimezone: string;
   // FP-220: 1–50, default 5 (tenants.task_assignment_limit).
   initialTaskAssignmentLimit: number;
+  // FP-335: community switch for post-event feedback (tenants.feedback_enabled, default true).
+  initialFeedbackEnabled: boolean;
   // DIP-FP-114-web: Admin-tier only — Leader-tier gets a read-only view.
   canEdit: boolean;
 }
@@ -47,7 +49,7 @@ export default function CommunitySettingsForm({
   token, communityName, initialLogoUrl, initialTagline, initialDescription,
   initialAttendanceWindowHours, initialRsvpClosureDaysDefault,
   initialRsvpNudgeDays1, initialRsvpNudgeDays2, initialRsvpNudgeDays3,
-  initialInviteEmailSubject, initialInviteEmailBody, initialTimezone, initialTaskAssignmentLimit, canEdit,
+  initialInviteEmailSubject, initialInviteEmailBody, initialTimezone, initialTaskAssignmentLimit, initialFeedbackEnabled, canEdit,
 }: Props) {
   const [name, setName] = useState(communityName);
   const [logoUrl, setLogoUrl] = useState(initialLogoUrl);
@@ -77,6 +79,9 @@ export default function CommunitySettingsForm({
   const [taskAssignmentLimit, setTaskAssignmentLimit] = useState(String(initialTaskAssignmentLimit));
   const [taskAssignmentLimitError, setTaskAssignmentLimitError] = useState<string | null>(null);
   const [taskAssignmentLimitSaved, setTaskAssignmentLimitSaved] = useState(false);
+  const [feedbackEnabled, setFeedbackEnabled] = useState(initialFeedbackEnabled);
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
+  const [feedbackSaved, setFeedbackSaved] = useState(false);
   const [isPending, startTransition] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(initialLogoUrl);
@@ -182,6 +187,19 @@ export default function CommunitySettingsForm({
       const res = await updateCommunityTimezoneAction(token, fd);
       if (res.error) { setTimezoneError(res.error); return; }
       setTimezoneSaved(true);
+    });
+  }
+
+  // FP-335: the checkbox saves on its own. The box only changes once the save succeeded, so
+  // what is shown is always what is stored.
+  function handleFeedbackChange(next: boolean) {
+    setFeedbackError(null);
+    setFeedbackSaved(false);
+    startTransition(async () => {
+      const res = await updateCommunityFeedbackAction(token, next);
+      if (res.error) { setFeedbackError(res.error); return; }
+      setFeedbackEnabled(next);
+      setFeedbackSaved(true);
     });
   }
 
@@ -482,6 +500,25 @@ export default function CommunitySettingsForm({
             <p>{taskAssignmentLimit}</p>
           </div>
         )}
+      </div>
+
+      {/* Event feedback — FP-335 */}
+      <div className="rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-950">
+        <h2 className="mb-1 text-sm font-semibold text-zinc-900 dark:text-zinc-50">Feedback</h2>
+        <label className="flex items-center gap-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          <input
+            type="checkbox"
+            checked={feedbackEnabled}
+            disabled={!canEdit || isPending}
+            onChange={e => handleFeedbackChange(e.target.checked)}
+          />
+          Ask members for feedback after events
+        </label>
+        <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+          When off, no event asks for feedback. Each event&apos;s own setting is kept and comes back when you turn this on again.
+        </p>
+        {feedbackError && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{feedbackError}</p>}
+        {feedbackSaved && <p className="mt-2 text-sm text-green-600 dark:text-green-400">Feedback setting saved.</p>}
       </div>
 
       {/* Timezone — DIP-FP-198-web */}

@@ -3,6 +3,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { updateTenantSettings, uploadTenantLogo } from '@/src/features/tenant/service';
 import { isAdminTier, type Role } from '@/src/lib/auth/middleware';
+import { callSetTenantFeedbackEnabled } from '@/src/features/event-feedback/event-feedback.repository';
 
 // Editing Community stays Admin-tier-only (DIP-FP-114-web) — isAdminTier() also
 // fixes the FP-113 Admin-tier-synonym gap the old literal `role !== 'ADMIN'` had.
@@ -121,6 +122,22 @@ export async function updateCommunityTimezoneAction(
   const timezone = (formData.get('timezone') as string | null) ?? '';
   try {
     await updateTenantSettings(ctx.tenantId, { timezone });
+    return {};
+  } catch (e) { return { error: mapError(e) }; }
+}
+
+// FP-335: community switch for post-event feedback. Own independent save. Goes through
+// set_tenant_feedback_enabled() (one transaction, audited), never through updateTenantSettings().
+export async function updateCommunityFeedbackAction(
+  token: string,
+  enabled: boolean
+): Promise<CommunityActionResult> {
+  const ctx = await getAdminContext(token);
+  if (!ctx) return { error: 'Unauthorized' };
+  if (typeof enabled !== 'boolean') return { error: 'Invalid value' };
+
+  try {
+    await callSetTenantFeedbackEnabled(ctx.tenantId, enabled, ctx.memberId);
     return {};
   } catch (e) { return { error: mapError(e) }; }
 }

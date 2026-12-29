@@ -9,6 +9,8 @@ import { computeRsvpClosureAt } from '@/src/features/rsvps/rsvp-window';
 import { getAcknowledgedAt, getAcknowledgedAtMap } from '@/src/features/announcements/announcement.repository';
 import { isAdminTier, isExactlyLeaderTier, isLeaderTierOrAbove, type Role } from '@/src/lib/auth/middleware';
 import type { EventListItemRow } from './event.types';
+import { canChangeEventFeedbackSwitch } from '@/src/features/event-feedback/feedbackSetting';
+import { callSetEventsFeedbackEnabled, getEventFeedbackInfo } from '@/src/features/event-feedback/event-feedback.repository';
 import { getModifiedFieldsByEvent } from './modifiedFields';
 import { listRefusedTaskNamesByEvent } from '@/src/features/tasks/refusedTasks';
 
@@ -74,7 +76,34 @@ export interface CreateEventInput {
   // DIP-FP-189-web: default false at the database layer — omitting this
   // preserves every existing event's behavior unchanged.
   guestsAllowed?: boolean;
+  // FP-335: the event's own feedback switch. The creator is the owner, so this is always
+  // allowed for them; omitted keeps the column default (true). Ignored for Announcements.
+  feedbackEnabled?: boolean;
+  actorRole?: Role;
   actorMemberId?: string | null;
+}
+
+// FP-335: sets events.feedback_enabled through set_events_feedback_enabled() AFTER the event is
+// saved (a second call; it does not touch version or updated_at). Announcement events never
+// store false. Returns the value now in effect for the event, or null when nothing was set.
+async function applyEventFeedbackSwitch(
+  tenantId: string, eventId: string, value: boolean, actorMemberId: string | null
+): Promise<boolean | null> {
+  const info = await getEventFeedbackInfo(tenantId, eventId);
+  if (!info) {
+    const err = new Error('Event not found') as Error & { code: string };
+    err.code = 'NOT_FOUND';
+    throw err;
+  }
+  if (info.is_announcement) return null;
+  await callSetEventsFeedbackEnabled(tenantId, [eventId], value, actorMemberId);
+  return value;
+}
+
+function feedbackSwitchForbidden(): Error & { code: string } {
+  const err = new Error('Only the event owner or an Admin can change the feedback setting') as Error & { code: string };
+  err.code = 'FORBIDDEN_SCOPE';
+  return err;
 }
 
 function validateRsvpClosureDays(value: number | null | undefined): void {
@@ -174,8 +203,22 @@ export async function createEvent(input: CreateEventInput) {
   }
   validateRsvpClosureDays(input.rsvpClosureDays);
 
+  // FP-335: the creator becomes the owner, so a caller with an actor id may set the switch;
+  // without an actor id there is no owner, and only Admin tier may.
+  if (input.feedbackEnabled !== undefined && typeof input.feedbackEnabled !== 'boolean') {
+    const err = new Error('feedbackEnabled must be true or false') as Error & { code: string };
+    err.code = 'VALIDATION_ERROR';
+    throw err;
+  }
+  if (input.feedbackEnabled !== undefined && !canChangeEventFeedbackSwitch({
+    adminTier: input.actorRole ? isAdminTier(input.actorRole) : false,
+    callerMemberId: input.actorMemberId,
+    ownerMemberId: input.actorMemberId,
+  })) {
+    throw feedbackSwitchForbidden();
+  }
+
   // App-layer validation — defense-in-depth on top of DB triggers.
-  await validateEventTypeId(input.eventTypeId, input.tenantId);
   if (input.talkId) {
     await validateTalkIdForEvent(input.talkId, input.tenantId);
   }
@@ -243,9 +286,18 @@ export async function createEvent(input: CreateEventInput) {
       .select('id, name, status, start_datetime, end_datetime, location_name, location_address, target, talk_id, online_meeting_resource_id, online_meeting_url, online_meeting_platform_label, rsvp_closure_days, announcement_body, guests_allowed, created_at, created_by_member_id, owner_member_id')
       .single();
     if (creatorError) throw creatorError;
+    // FP-335: only a switch set to false needs a write (the column default is true).
+    if (input.feedbackEnabled === false) {
+      const applied = await applyEventFeedbackSwitch(input.tenantId, row.id, false, input.actorMemberId);
+      if (applied !== null) return { ...withCreator, feedback_enabled: applied };
+    }
     return withCreator;
   }
 
+  if (input.feedbackEnabled === false) {
+    const applied = await applyEventFeedbackSwitch(input.tenantId, row.id, false, null);
+    if (applied !== null) return { ...row, feedback_enabled: applied };
+  }
   return row;
 }
 
@@ -326,6 +378,10 @@ export interface UpdateEventInput {
   announcementBody?: string | null;
   // DIP-FP-189-web: see CreateEventInput.guestsAllowed.
   guestsAllowed?: boolean;
+  // FP-335: the event's own feedback switch. Only the event owner or Admin tier may send it
+  // (FORBIDDEN_SCOPE before any write). Ignored for Announcements.
+  feedbackEnabled?: boolean;
+  actorRole?: Role;
   actorMemberId?: string | null;
 }
 
@@ -357,6 +413,23 @@ export async function updateEvent(id: string, tenantId: string, input: UpdateEve
     const err = new Error('You may only edit events you own') as Error & { code: string };
     err.code = 'FORBIDDEN_SCOPE';
     throw err;
+  }
+
+  // FP-335: who may change the feedback switch — the event owner, or Admin tier. Checked on the
+  // loaded event (tenant from the token) before any write.
+  if (input.feedbackEnabled !== undefined) {
+    if (typeof input.feedbackEnabled !== 'boolean') {
+      const err = new Error('feedbackEnabled must be true or false') as Error & { code: string };
+      err.code = 'VALIDATION_ERROR';
+      throw err;
+    }
+    if (!canChangeEventFeedbackSwitch({
+      adminTier: input.actorRole ? isAdminTier(input.actorRole) : false,
+      callerMemberId: input.actorMemberId,
+      ownerMemberId: event.owner_member_id,
+    })) {
+      throw feedbackSwitchForbidden();
+    }
   }
 
   if (event.status === 'LOCKED' || event.status === 'CANCELLED') {
@@ -426,12 +499,17 @@ export async function updateEvent(id: string, tenantId: string, input: UpdateEve
   if (input.announcementBody !== undefined) patch.announcement_body = input.announcementBody;
   if (input.guestsAllowed !== undefined) patch.guests_allowed = input.guestsAllowed;
 
-  const { data: updateRows, error: updateError } = await db.rpc('update_event_with_audit', {
-    p_event_id: id,
-    p_tenant_id: tenantId,
-    p_patch: patch,
-    p_actor_member_id: input.actorMemberId ?? null,
-  });
+  // FP-335: a body that changes only the feedback switch must not go through
+  // update_event_with_audit() (it would bump version and mark the event as modified).
+  const onlyFeedbackSwitch = input.feedbackEnabled !== undefined && Object.keys(patch).length === 0;
+  const { data: updateRows, error: updateError } = onlyFeedbackSwitch
+    ? { data: null, error: null }
+    : await db.rpc('update_event_with_audit', {
+        p_event_id: id,
+        p_tenant_id: tenantId,
+        p_patch: patch,
+        p_actor_member_id: input.actorMemberId ?? null,
+      });
 
   if (updateError) {
     if (isMeetingResourceExclusionViolation(updateError)) throw meetingResourceRaceError();
@@ -443,7 +521,25 @@ export async function updateEvent(id: string, tenantId: string, input: UpdateEve
     throw updateError;
   }
 
-  const updated = Array.isArray(updateRows) ? updateRows[0] : updateRows;
+  let updated = Array.isArray(updateRows) ? updateRows[0] : updateRows;
+
+  // FP-335: second call, after the event is saved. If it fails the event keeps its previous
+  // switch value and the error is returned so the caller can retry.
+  if (input.feedbackEnabled !== undefined) {
+    const applied = await applyEventFeedbackSwitch(tenantId, id, input.feedbackEnabled, input.actorMemberId ?? null);
+    if (onlyFeedbackSwitch) {
+      const { data: current, error: currentError } = await db
+        .from('events')
+        .select('id, name, status, version, start_datetime, end_datetime, location_name, location_address, target, talk_id, guests_allowed, owner_member_id, feedback_enabled')
+        .eq('id', id)
+        .eq('tenant_id', tenantId)
+        .single();
+      if (currentError) throw currentError;
+      updated = current;
+    } else if (applied !== null && updated) {
+      updated = { ...updated, feedback_enabled: applied };
+    }
+  }
 
   // DIP-FP-100-web: the rescheduling block (recalculating event_notifications
   // scheduled_for on timing changes) and the EVENT_UPDATE insert-per-attendee
@@ -1022,7 +1118,7 @@ async function isEventAttendee(tenantId: string, eventId: string, memberId: stri
 export async function getEventById(id: string, tenantId: string, callerMemberId?: string, callerRole?: Role) {
   const { data: event, error } = await serviceClient()
     .from('events')
-    .select('id, name, status, start_datetime, end_datetime, location_name, location_address, target, event_type_id, talk_id, version, created_at, updated_at, recurrence_series_id, online_meeting_resource_id, online_meeting_url, online_meeting_platform_label, rsvp_closure_days, announcement_body, guests_allowed, created_by_member_id, owner_member_id, event_type:event_types(id, name, system_key), created_by_member:members!created_by_member_id(id, first_name, last_name)')
+    .select('id, name, status, start_datetime, end_datetime, location_name, location_address, target, event_type_id, talk_id, version, created_at, updated_at, recurrence_series_id, online_meeting_resource_id, online_meeting_url, online_meeting_platform_label, rsvp_closure_days, announcement_body, guests_allowed, feedback_enabled, created_by_member_id, owner_member_id, event_type:event_types(id, name, system_key), created_by_member:members!created_by_member_id(id, first_name, last_name)')
     .eq('id', id)
     .eq('tenant_id', tenantId)
     .single();

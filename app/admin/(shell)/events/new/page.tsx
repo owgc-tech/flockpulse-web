@@ -36,7 +36,7 @@ export default async function CreateEventPage() {
             New events are created as drafts and don&apos;t target anyone until published.
           </p>
         </div>
-        <EventForm token={token} eventTypes={eventTypes} groups={groups ?? []} members={members ?? []} taskAssignmentLimit={tenantSettings.task_assignment_limit} />
+        <EventForm token={token} eventTypes={eventTypes} groups={groups ?? []} members={members ?? []} taskAssignmentLimit={tenantSettings.task_assignment_limit} communityFeedbackEnabled={tenantSettings.feedback_enabled} />
       </div>
     </div>
   );

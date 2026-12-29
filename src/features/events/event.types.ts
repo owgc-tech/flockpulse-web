@@ -126,6 +126,9 @@ export interface EventDetailRow extends EventListRow {
   // meaning created_by_member_id === null did: Admin-tier only can manage this event
   // (events predating FP-114-web, or predating this column's backfill).
   owner_member_id: string | null;
+  // FP-335: the event's own feedback switch (NOT NULL DEFAULT true). The effective setting is
+  // community ON and this ON. Detail only, not on the list rows.
+  feedback_enabled: boolean;
 }
 
 // DIP-FP-191-web-adj-3: system_key added so EventForm.tsx's Announcement

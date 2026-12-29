@@ -1,6 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 import { attachEffectiveStatus } from '@/src/features/events/service';
 import type { SelfReportRow, PendingSelfReportRow } from './self-report.types';
+import { getTenantFeedbackEnabled } from '@/src/features/event-feedback/event-feedback.repository';
+import { isFeedbackEnabled } from '@/src/features/event-feedback/feedbackSetting';
 
 function serviceClient() {
   return createClient(
@@ -169,7 +171,7 @@ export async function getPendingSelfReports(
   const [{ data: events, error: eventsError }, { data: announcementType }] = await Promise.all([
     db
       .from('events')
-      .select('id, name, status, start_datetime, end_datetime, location_name, event_type_id')
+      .select('id, name, status, start_datetime, end_datetime, location_name, event_type_id, feedback_enabled')
       .eq('tenant_id', tenantId)
       .in('id', eventIds),
     db
@@ -234,6 +236,9 @@ export async function getPendingSelfReports(
     acknowledgedEventIds = new Set((existingAcks ?? []).map((r: { event_id: string }) => r.event_id));
   }
 
+  // FP-335: the community value is read once; each row carries the effective value.
+  const communityFeedbackEnabled = completed.length > 0 ? await getTenantFeedbackEnabled(tenantId) : true;
+
   const selfReportRows: PendingSelfReportRow[] = completed
     .filter((e) => !reportedEventIds.has(e.id))
     .map((e) => ({
@@ -243,6 +248,7 @@ export async function getPendingSelfReports(
       event_start_datetime: e.start_datetime,
       event_end_datetime: e.end_datetime,
       event_location_name: e.location_name,
+      feedback_enabled: isFeedbackEnabled(communityFeedbackEnabled, (e as { feedback_enabled?: boolean | null }).feedback_enabled),
     }));
 
   const announcementRows: PendingSelfReportRow[] = announcementCandidates
@@ -254,6 +260,7 @@ export async function getPendingSelfReports(
       event_start_datetime: e.start_datetime,
       event_end_datetime: e.end_datetime,
       event_location_name: e.location_name,
+      feedback_enabled: false,
     }));
 
   return [...selfReportRows, ...announcementRows];

@@ -14,8 +14,13 @@ export const POST = (req: NextRequest) =>
 
     const {
       eventTypeId, name, startDatetime, endDatetime, locationName, locationAddress,
-      target, talkId, frequency, mode, count, untilDate,
+      target, talkId, frequency, mode, count, untilDate, feedbackEnabled,
     } = body;
+
+    // FP-335: strict boolean, checked before anything is written.
+    if (feedbackEnabled !== undefined && typeof feedbackEnabled !== 'boolean') {
+      return errorResponse('VALIDATION_ERROR', 'feedbackEnabled must be true or false', 400);
+    }
 
     if (!eventTypeId || !name || !startDatetime || !endDatetime || !locationName || !locationAddress || !target) {
       return errorResponse('MISSING_FIELD', 'eventTypeId, name, startDatetime, endDatetime, locationName, locationAddress, target required', 400);
@@ -59,6 +64,7 @@ export const POST = (req: NextRequest) =>
         locationAddress,
         target,
         talkId,
+        feedbackEnabled,
         actorMemberId: ctx.memberId,
       });
       return NextResponse.json({ data: result }, { status: 201 });

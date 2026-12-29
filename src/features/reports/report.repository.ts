@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { getTenantFeedbackEnabled } from '@/src/features/event-feedback/event-feedback.repository';
 import { getGroupMembers } from '@/src/features/assignments/service';
 import { isAdminTier, type Role } from '@/src/lib/auth/middleware';
 import { orderAnonymousFeedback } from './anonymous-feedback';
@@ -1240,7 +1241,7 @@ export async function getDashboardStats(
 
   const { data: eventRow, error: eventError } = await db
     .from('events')
-    .select('id, event_types(system_key)')
+    .select('id, feedback_enabled, event_types(system_key)')
     .eq('id', eventId)
     .eq('tenant_id', tenantId)
     .maybeSingle();
@@ -1368,15 +1369,24 @@ export async function getDashboardStats(
     else noResponseCount += 1;
   }
 
+  // FP-335: when the effective feedback setting is off (community off or this event off), the
+  // rating key is left out entirely, the same shape an Announcement gets. Nothing is deleted:
+  // the stored feedback returns to the Board when feedback is turned back on. The community
+  // value is read only for events whose own switch is on.
+  const eventFeedbackEnabled = (eventRow as { feedback_enabled?: boolean | null }).feedback_enabled ?? true;
+  const feedbackOn = eventFeedbackEnabled && (await getTenantFeedbackEnabled(tenantId));
+
   // Card 3: rating + feedback — anonymized (see doc comment above). Reads
   // event_feedback: id, star_rating, feedback, is_hidden — no member, no join.
   // average is the raw mean; rounded is Math.round(average) —
   // split so mobile can choose which to display, per DIP-FP-182-web-adj-1.
-  const { data: ratingRows, error: ratingError } = await db
-    .from('event_feedback')
-    .select('id, star_rating, feedback, is_hidden')
-    .eq('event_id', eventId)
-    .eq('tenant_id', tenantId);
+  const { data: ratingRows, error: ratingError } = feedbackOn
+    ? await db
+        .from('event_feedback')
+        .select('id, star_rating, feedback, is_hidden')
+        .eq('event_id', eventId)
+        .eq('tenant_id', tenantId)
+    : { data: [], error: null };
   if (ratingError) throw ratingError;
 
   const typedRatingRows = (ratingRows ?? []) as {
@@ -1426,12 +1436,16 @@ export async function getDashboardStats(
       tentative_count: tentativeCount,
       no_response_count: noResponseCount,
     },
-    rating: {
-      average: averageRating,
-      rounded: roundedRating,
-      rating_count: ratings.length,
-      breakdown,
-      feedback,
-    },
+    ...(feedbackOn
+      ? {
+          rating: {
+            average: averageRating,
+            rounded: roundedRating,
+            rating_count: ratings.length,
+            breakdown,
+            feedback,
+          },
+        }
+      : {}),
   };
 }

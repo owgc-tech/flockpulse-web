@@ -31,7 +31,7 @@ function err(code: string, message: string): Error & { code: string } {
 export async function getTenantSettings(tenantId: string) {
   const { data, error } = await serviceClient()
     .from('tenants')
-    .select('id, name, attendance_window_hours, rsvp_closure_days_default, task_assignment_limit, rsvp_nudge_days_1, rsvp_nudge_days_2, rsvp_nudge_days_3, logo_url, tagline, description, invite_email_subject, invite_email_body, timezone, created_at')
+    .select('id, name, attendance_window_hours, rsvp_closure_days_default, task_assignment_limit, rsvp_nudge_days_1, rsvp_nudge_days_2, rsvp_nudge_days_3, logo_url, tagline, description, invite_email_subject, invite_email_body, timezone, feedback_enabled, created_at')
     .eq('id', tenantId)
     .single();
 
@@ -55,6 +55,9 @@ export async function getTenantSettings(tenantId: string) {
     // DIP-FP-190-web-adj-1: NOT NULL DEFAULT 'America/Toronto' — never null,
     // unlike tagline/description/invite_email_*.
     timezone: string;
+    // FP-335: community switch for post-event feedback. NOT NULL DEFAULT true. Changed only
+    // through set_tenant_feedback_enabled() (audited), never through updateTenantSettings().
+    feedback_enabled: boolean;
     created_at: string;
   };
 }
@@ -196,7 +199,7 @@ export async function updateTenantSettings(
     .from('tenants')
     .update(patch)
     .eq('id', tenantId)
-    .select('id, name, attendance_window_hours, rsvp_closure_days_default, task_assignment_limit, rsvp_nudge_days_1, rsvp_nudge_days_2, rsvp_nudge_days_3, logo_url, tagline, description, invite_email_subject, invite_email_body, timezone')
+    .select('id, name, attendance_window_hours, rsvp_closure_days_default, task_assignment_limit, rsvp_nudge_days_1, rsvp_nudge_days_2, rsvp_nudge_days_3, logo_url, tagline, description, invite_email_subject, invite_email_body, timezone, feedback_enabled')
     .single();
 
   if (error) throw error;

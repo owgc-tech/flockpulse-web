@@ -48,8 +48,12 @@ export const POST = (req: NextRequest) =>
     const {
       eventTypeId, name, startDatetime, endDatetime, locationName, locationAddress, target, talkId,
       onlineMeetingResourceId, onlineMeetingUrl, onlineMeetingPlatformLabel,
-      rsvpClosureDays, announcementBody, guestsAllowed,
+      rsvpClosureDays, announcementBody, guestsAllowed, feedbackEnabled,
     } = body;
+    // FP-335: strict boolean, checked before anything is written.
+    if (feedbackEnabled !== undefined && typeof feedbackEnabled !== 'boolean') {
+      return errorResponse('VALIDATION_ERROR', 'feedbackEnabled must be true or false', 400);
+    }
     if (!eventTypeId || !name || !startDatetime || !endDatetime || !locationName || !locationAddress || !target) {
       return errorResponse('MISSING_FIELD', 'eventTypeId, name, startDatetime, endDatetime, locationName, locationAddress, target required', 400);
     }
@@ -82,11 +86,15 @@ export const POST = (req: NextRequest) =>
         rsvpClosureDays,
         announcementBody,
         guestsAllowed,
+        feedbackEnabled,
+        actorRole: ctx.role,
         actorMemberId: ctx.memberId,
       });
       return NextResponse.json({ data: event }, { status: 201 });
     } catch (err: unknown) {
       const code = (err as { code?: string }).code;
+      if (code === 'FORBIDDEN_SCOPE') return errorResponse('FORBIDDEN_SCOPE', (err as Error).message, 403);
+      if (code === 'NOT_FOUND') return errorResponse('NOT_FOUND', 'Event not found', 404);
       if (code === 'INVALID_DATETIME') return errorResponse('INVALID_DATETIME', (err as Error).message, 422);
       if (code === 'INVALID_VALUE') return errorResponse('INVALID_VALUE', (err as Error).message, 422);
       if (code === 'INVALID_TARGET') return errorResponse('INVALID_TARGET', (err as Error).message, 422);
