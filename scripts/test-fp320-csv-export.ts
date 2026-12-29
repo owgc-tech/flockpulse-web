@@ -83,9 +83,10 @@ const att = buildAttendanceDetailExport([
   { event_name: 'Mass', event_start_datetime: '2026-12-29T04:30:00Z', first_name: 'Al', last_name: 'Ng', self_report_status: 'SELF_REPORTED_YES', attendance_status: 'ATTENDED', status: 'ATTENDED' },
   { event_name: 'Mass', event_start_datetime: '2026-12-29T04:30:00Z', first_name: 'Bo', last_name: 'Ho', self_report_status: null, attendance_status: null, status: 'PENDING_CONFIRMATION' },
 ], TZ);
-eq('attendance detail headers', att.headers, ['Event', 'Date', 'Member', 'Self-Report', 'Official Attendance', 'Status']);
-eq('attendance detail row with values', att.rows[0], ['Mass', '2026-12-28', 'Al Ng', 'SELF_REPORTED_YES', 'ATTENDED', 'Attended']);
-eq('attendance detail row with nulls and status label', att.rows[1], ['Mass', '2026-12-28', 'Bo Ho', '', '', 'Pending Confirmation']);
+// FP-329: Detail gained a last column, Reason (blank here: no Did Not Attend row).
+eq('attendance detail headers', att.headers, ['Event', 'Date', 'Member', 'Self-Report', 'Official Attendance', 'Status', 'Reason']);
+eq('attendance detail row with values', att.rows[0], ['Mass', '2026-12-28', 'Al Ng', 'SELF_REPORTED_YES', 'ATTENDED', 'Attended', '']);
+eq('attendance detail row with nulls and status label', att.rows[1], ['Mass', '2026-12-28', 'Bo Ho', '', '', 'Pending Confirmation', '']);
 
 const matrix = buildAttendanceMatrixExport({
   years: [2025, 2026],
@@ -100,12 +101,13 @@ eq('matrix row (percent one decimal, no data empty)', matrix.rows[0], ['Al Ng', 
 const pctMember = buildAttendancePercentageExport([
   { label: 'Al Ng', present: 2, absent: 2, percent: 50 },
   { label: 'No Data', present: 0, absent: 0, percent: null },
-], 'MEMBER');
-eq('percentage headers (member)', pctMember.headers, ['Member', 'Present', 'Absent', 'Percent']);
-eq('percentage row', pctMember.rows[0], ['Al Ng', 2, 2, '50.0']);
-eq('percentage row for a member with no data', pctMember.rows[1], ['No Data', 0, 0, '']);
-eq('percentage first header (group)', buildAttendancePercentageExport([], 'GROUP').headers[0], 'Group');
-eq('percentage first header (community)', buildAttendancePercentageExport([], 'COMMUNITY').headers[0], 'Community');
+], 'MEMBER', TZ);
+// FP-329: Member granularity gained a last column, Absence reasons (empty here: no absences were attached).
+eq('percentage headers (member)', pctMember.headers, ['Member', 'Present', 'Absent', 'Percent', 'Absence reasons']);
+eq('percentage row', pctMember.rows[0], ['Al Ng', 2, 2, '50.0', '']);
+eq('percentage row for a member with no data', pctMember.rows[1], ['No Data', 0, 0, '', '']);
+eq('percentage first header (group)', buildAttendancePercentageExport([], 'GROUP', TZ).headers[0], 'Group');
+eq('percentage first header (community)', buildAttendancePercentageExport([], 'COMMUNITY', TZ).headers[0], 'Community');
 
 eq('exportFileName', exportFileName('attendance-matrix', '2026-12-28'), 'flockpulse-attendance-matrix-2026-12-28.csv');
 

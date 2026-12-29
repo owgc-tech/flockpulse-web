@@ -1,7 +1,13 @@
 // FP-320: pure builders that turn the rows a report screen loaded into CSV headers and rows.
 // Each one mirrors the columns the screen shows, in the same order, as plain text (null becomes an
-// empty cell, never "—"). Nothing the screen does not show goes into the file.
+// empty cell, never "—").
+//
+// FP-329 (deliberate reversal of the FP-320/FP-322 rule): two member exports now also carry a reason
+// column that the screen table does not show: "Absence reasons" (Attendance %, Member) and "Reason"
+// (Attendance Detail). Reasons are personal text. They go into the downloaded file only: the audit entry
+// written before each export still carries ids, dates and counts, never reason text.
 import { formatIsoDateInTimeZone } from '@/src/lib/dateFormat';
+import { sortNewestFirst } from './absenceReasons';
 
 export type ReportKey = 'rsvp' | 'attendance-detail' | 'attendance-matrix' | 'attendance-percentage';
 
@@ -57,6 +63,7 @@ export interface AttendanceDetailExportRow {
   self_report_status: string | null;
   attendance_status: string | null;
   status: AttendanceReportStatus;
+  reason?: string | null; // FP-329: set only on Did Not Attend rows
 }
 
 export interface AttendanceMatrixExportResult {
@@ -73,6 +80,27 @@ export interface AttendancePercentageExportRow {
   present: number;
   absent: number;
   percent: number | null;
+  absences?: AbsenceCellItem[]; // FP-329: Member granularity only
+}
+
+export interface AbsenceCellItem {
+  event_name: string;
+  start_datetime: string;
+  reason: string | null;
+}
+
+export const NO_REASON_GIVEN = '(no reason given)';
+export const ABSENCE_SEPARATOR = ' | ';
+
+/**
+ * FP-329: one cell listing a member's absences, newest first: "YYYY-MM-DD Event name: reason", joined with " | ".
+ * A recorded absence without reason text reads "(no reason given)". No absences gives an empty cell.
+ */
+export function formatAbsenceReasonsCell(absences: AbsenceCellItem[] | undefined, timeZone: string): string {
+  if (!absences || absences.length === 0) return '';
+  return sortNewestFirst(absences)
+    .map((a) => `${formatIsoDateInTimeZone(a.start_datetime, timeZone)} ${a.event_name}: ${a.reason ?? NO_REASON_GIVEN}`)
+    .join(ABSENCE_SEPARATOR);
 }
 
 // Same label the RSVP screen shows.
@@ -100,7 +128,7 @@ export function buildRsvpDetailExport(rows: RsvpDetailExportRow[], timeZone: str
 
 export function buildAttendanceDetailExport(rows: AttendanceDetailExportRow[], timeZone: string): ExportTable {
   return {
-    headers: ['Event', 'Date', 'Member', 'Self-Report', 'Official Attendance', 'Status'],
+    headers: ['Event', 'Date', 'Member', 'Self-Report', 'Official Attendance', 'Status', 'Reason'],
     rows: rows.map((r) => [
       r.event_name,
       formatIsoDateInTimeZone(r.event_start_datetime, timeZone),
@@ -108,6 +136,7 @@ export function buildAttendanceDetailExport(rows: AttendanceDetailExportRow[], t
       r.self_report_status ?? '',
       r.attendance_status ?? '',
       STATUS_LABEL[r.status],
+      r.status === 'DID_NOT_ATTEND' ? (r.reason ?? '') : '', // FP-329: blank on every other status
     ]),
   };
 }
@@ -125,8 +154,16 @@ export function buildAttendanceMatrixExport(result: AttendanceMatrixExportResult
 export function buildAttendancePercentageExport(
   rows: AttendancePercentageExportRow[],
   granularity: 'MEMBER' | 'GROUP' | 'COMMUNITY',
+  timeZone: string,
 ): ExportTable {
   const first = granularity === 'MEMBER' ? 'Member' : granularity === 'GROUP' ? 'Group' : 'Community';
+  // FP-329: Member granularity only gets the last column; Group and Community stay exactly as they were.
+  if (granularity === 'MEMBER') {
+    return {
+      headers: [first, 'Present', 'Absent', 'Percent', 'Absence reasons'],
+      rows: rows.map((r) => [r.label, r.present, r.absent, percentCell(r.percent), formatAbsenceReasonsCell(r.absences, timeZone)]),
+    };
+  }
   return {
     headers: [first, 'Present', 'Absent', 'Percent'],
     rows: rows.map((r) => [r.label, r.present, r.absent, percentCell(r.percent)]),
