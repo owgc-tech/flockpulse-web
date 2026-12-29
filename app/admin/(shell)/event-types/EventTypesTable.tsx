@@ -170,7 +170,7 @@ export default function EventTypesTable({ initialEventTypes, token }: Props) {
           No event types yet.
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-zinc-100 dark:border-zinc-800">
@@ -198,7 +198,7 @@ export default function EventTypesTable({ initialEventTypes, token }: Props) {
                         <button onClick={() => startEdit(t)} className="hover:underline">{t.name}</button>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">
+                    <td className="whitespace-nowrap px-4 py-3 text-zinc-500 dark:text-zinc-400">
                       {isEditing ? (
                         <input
                           value={editCode}
@@ -209,7 +209,7 @@ export default function EventTypesTable({ initialEventTypes, token }: Props) {
                         <button onClick={() => startEdit(t)} className="hover:underline">{t.code}</button>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="whitespace-nowrap px-4 py-3">
                       <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
                         archived
                           ? 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
@@ -218,8 +218,8 @@ export default function EventTypesTable({ initialEventTypes, token }: Props) {
                         {archived ? 'Archived' : 'Active'}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">{t.event_count}</td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="whitespace-nowrap px-4 py-3 text-zinc-500 dark:text-zinc-400">{t.event_count}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right">
                       {isEditing ? (
                         <div className="flex justify-end gap-2">
                           <button
