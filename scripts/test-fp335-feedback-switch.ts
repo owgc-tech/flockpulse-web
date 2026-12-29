@@ -120,15 +120,15 @@ function pureChecks() {
   check('no caller id and not Admin tier: not allowed (a missing id never matches a missing owner)',
     canChangeEventFeedbackSwitch({ adminTier: false, callerMemberId: null, ownerMemberId: null }) === false);
 
-  console.log('\n=== Pure: GET /api/tenant/settings shaping is unchanged');
+  console.log('\n=== Pure: GET /api/tenant/settings shaping (six public fields)');
   const full = {
     id: 'x', name: 'N', logo_url: null, rsvp_nudge_days_1: 1, rsvp_nudge_days_2: 2, rsvp_nudge_days_3: 3,
     attendance_window_hours: 24, feedback_enabled: false, timezone: 'UTC',
   };
-  const five = ['logo_url', 'name', 'rsvp_nudge_days_1', 'rsvp_nudge_days_2', 'rsvp_nudge_days_3'];
+  const six = ['feedback_enabled', 'logo_url', 'name', 'rsvp_nudge_days_1', 'rsvp_nudge_days_2', 'rsvp_nudge_days_3'];
   for (const role of ['LEADER', 'PASTORAL_LEADER', 'MEMBER'] as Role[]) {
     const shaped = shapeTenantSettingsForViewer(full, role) as Record<string, unknown>;
-    check(`${role} still gets only the 5 public fields (no feedback_enabled)`, JSON.stringify(Object.keys(shaped).sort()) === JSON.stringify(five));
+    check(`${role} gets only the 6 public fields (feedback_enabled included, value kept)`, JSON.stringify(Object.keys(shaped).sort()) === JSON.stringify(six) && shaped.feedback_enabled === false);
   }
   for (const role of ['ADMIN', 'SR_COORDINATOR', 'COORDINATOR', 'COMMUNITY_SERVANT'] as Role[]) {
     check(`${role} gets the full settings, feedback_enabled included`,

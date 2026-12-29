@@ -42,7 +42,7 @@ const settings = {
   id: 't', name: 'Riverside', attendance_window_hours: 24, rsvp_closure_days_default: 0,
   task_assignment_limit: 5, rsvp_nudge_days_1: 7, rsvp_nudge_days_2: 5, rsvp_nudge_days_3: 3,
   logo_url: null as string | null, tagline: null, description: null,
-  invite_email_subject: 's', invite_email_body: '<p>b</p>', timezone: 'America/Toronto', created_at: 'x',
+  invite_email_subject: 's', invite_email_body: '<p>b</p>', timezone: 'America/Toronto', created_at: 'x', feedback_enabled: true,
 };
 for (const r of ['ADMIN', 'SR_COORDINATOR', 'COORDINATOR', 'COMMUNITY_SERVANT'] as const) {
   const out = shapeTenantSettingsForViewer(settings, r) as Record<string, unknown>;
@@ -50,8 +50,8 @@ for (const r of ['ADMIN', 'SR_COORDINATOR', 'COORDINATOR', 'COMMUNITY_SERVANT'] 
 }
 for (const r of ['LEADER', 'PASTORAL_LEADER', 'MEMBER', 'SOME_FUTURE_ROLE'] as const) {
   const out = shapeTenantSettingsForViewer(settings, r as never);
-  check(`${r}: exactly the five fields`,
-    keys(out) === 'logo_url,name,rsvp_nudge_days_1,rsvp_nudge_days_2,rsvp_nudge_days_3', keys(out));
+  check(`${r}: exactly the six fields (FP-335: feedback_enabled included)`,
+    keys(out) === 'feedback_enabled,logo_url,name,rsvp_nudge_days_1,rsvp_nudge_days_2,rsvp_nudge_days_3', keys(out));
 }
 
 // ---- keepInvitationEmailOnlyWhenPending (FP-318 renamed it and blanks revoked rows too) ----
