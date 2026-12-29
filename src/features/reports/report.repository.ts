@@ -4,6 +4,7 @@ import { isAdminTier, type Role } from '@/src/lib/auth/middleware';
 import { orderAnonymousFeedback } from './anonymous-feedback';
 import { memberDisplayName } from '@/src/features/members/memberDisplay';
 import { deriveSlotAttendance } from './derivedAbsence';
+import { dropRemovedMemberRows, removedMemberIds } from './removedMembers';
 import { resolveAbsenceReason, sortNewestFirst, type AbsenceItem } from './absenceReasons';
 
 function serviceClient() {
@@ -711,7 +712,7 @@ export async function getAttendancePercentage(
     const db = serviceClient();
     const { data: memberRows, error: memberError } = await db
       .from('members')
-      .select('id, first_name, last_name')
+      .select('id, first_name, last_name, deleted_at')
       .eq('tenant_id', tenantId)
       .in('id', memberIds);
     if (memberError) throw memberError;
@@ -720,6 +721,9 @@ export async function getAttendancePercentage(
     for (const m of (memberRows ?? []) as { id: string; first_name: string; last_name: string }[]) {
       nameMap.set(m.id, `${m.first_name} ${m.last_name}`.trim());
     }
+    // FP-328: removed members are anonymous shells ("Deactivated User" / "Self-deleted User"); they get no
+    // row in the Member list. Group and Community totals below are not touched by this.
+    const removedIds = removedMemberIds((memberRows ?? []) as { id: string; deleted_at: string | null }[]);
 
     const byMember = new Map<string, { present: number; absent: number }>();
     for (const r of resolvedRows) {
@@ -732,13 +736,16 @@ export async function getAttendancePercentage(
       else c.absent += 1;
     }
 
-    return [...byMember.entries()].map(([memberId, c]) => ({
-      key: memberId,
-      label: nameMap.get(memberId) ?? '',
-      present: c.present,
-      absent: c.absent,
-      percent: roundToOneDecimal(c.present, c.absent),
-    }));
+    return dropRemovedMemberRows(
+      [...byMember.entries()].map(([memberId, c]) => ({
+        key: memberId,
+        label: nameMap.get(memberId) ?? '',
+        present: c.present,
+        absent: c.absent,
+        percent: roundToOneDecimal(c.present, c.absent),
+      })),
+      removedIds
+    );
   }
 
   if (filters.granularity === 'GROUP') {
