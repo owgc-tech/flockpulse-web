@@ -3,6 +3,15 @@
 import { useState, useTransition } from 'react';
 import { filterByLocalDate } from '@/src/lib/dateFilter';
 import { memberDisplayName } from '@/src/features/members/memberDisplay';
+import { formatEventDate } from '@/src/lib/dateFormat';
+import {
+  STATUS_LABEL,
+  buildAttendanceDetailExport,
+  buildAttendanceMatrixExport,
+  buildAttendancePercentageExport,
+  type AttendanceReportStatus,
+  type ExportPayload,
+} from '@/src/features/reports/reportExport';
 
 interface Option {
   id: string;
@@ -25,8 +34,6 @@ interface EventTypeOption {
   id: string;
   name: string;
 }
-
-type AttendanceReportStatus = 'ATTENDED' | 'DID_NOT_ATTEND' | 'PENDING_CONFIRMATION' | 'UNRESPONDED';
 
 interface AttendanceReportRow {
   event_id: string;
@@ -71,20 +78,22 @@ interface AttendancePercentageRow {
   percent: number | null;
 }
 
-interface Props {
+// FP-320: each view reports what its last run showed (or null on error) so the Reports shell can
+// export exactly that. The dropdown in the shell replaces the old collapsible headings.
+interface DetailProps {
   events: EventOption[];
   groups: Option[];
   members: MemberOption[];
-  eventTypes: EventTypeOption[];
   token: string;
+  timeZone: string;
+  onResult: (payload: ExportPayload | null) => void;
 }
 
-const STATUS_LABEL: Record<AttendanceReportStatus, string> = {
-  ATTENDED: 'Attended',
-  DID_NOT_ATTEND: 'Did Not Attend',
-  PENDING_CONFIRMATION: 'Pending Confirmation',
-  UNRESPONDED: 'Unresponded',
-};
+interface EventTypeViewProps {
+  eventTypes: EventTypeOption[];
+  token: string;
+  onResult: (payload: ExportPayload | null) => void;
+}
 
 const STATUS_CLASS: Record<AttendanceReportStatus, string> = {
   ATTENDED: 'font-medium text-green-600 dark:text-green-400',
@@ -143,7 +152,7 @@ function formatPercent(percent: number | null): string {
 // table — the detail table's per-row shape can't represent this matrix
 // shape without contorting one or the other (see DIP's FP-38 extension
 // decision).
-function AttendanceMatrixSection({ eventTypes, token }: { eventTypes: EventTypeOption[]; token: string }) {
+export function AttendanceMatrixReport({ eventTypes, token, onResult }: EventTypeViewProps) {
   const [eventTypeIds, setEventTypeIds] = useState<string[]>([]);
   const [result, setResult] = useState<AttendanceMatrixResult | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -165,22 +174,28 @@ function AttendanceMatrixSection({ eventTypes, token }: { eventTypes: EventTypeO
         if (!res.ok) {
           setLoadError(body?.error?.message ?? 'Failed to load attendance matrix');
           setResult(null);
+          onResult(null);
           return;
         }
-        setResult(body.data as AttendanceMatrixResult);
+        const data = body.data as AttendanceMatrixResult;
+        setResult(data);
+        onResult({
+          reportKey: 'attendance-matrix',
+          ...buildAttendanceMatrixExport(data),
+          filters: { event_type_ids: eventTypeIds },
+          rowCount: data.rows.length,
+        });
       } catch {
         setLoadError('Failed to load attendance matrix');
         setResult(null);
+        onResult(null);
       }
     });
   }
 
   return (
-    <details className="rounded-xl border border-zinc-200 dark:border-zinc-800">
-      <summary className="cursor-pointer select-none px-4 py-3 text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-        Yearly Matrix by Event Type
-      </summary>
-      <div className="flex flex-col gap-4 border-t border-zinc-200 p-4 dark:border-zinc-800">
+    <div>
+      <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end gap-3">
           <EventTypeCheckboxList eventTypes={eventTypes} selected={eventTypeIds} onChange={setEventTypeIds} />
           <button
@@ -238,14 +253,14 @@ function AttendanceMatrixSection({ eventTypes, token }: { eventTypes: EventTypeO
           </div>
         )}
       </div>
-    </details>
+    </div>
   );
 }
 
 // FP-130: date-range attendance percentage at Member/Group/Community
 // granularity. Additive section below the existing detail table, same as
 // the matrix section above.
-function AttendancePercentageSection({ eventTypes, token }: { eventTypes: EventTypeOption[]; token: string }) {
+export function AttendancePercentageReport({ eventTypes, token, onResult }: EventTypeViewProps) {
   const [eventTypeIds, setEventTypeIds] = useState<string[]>([]);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
@@ -277,12 +292,21 @@ function AttendancePercentageSection({ eventTypes, token }: { eventTypes: EventT
         if (!res.ok) {
           setLoadError(body?.error?.message ?? 'Failed to load attendance percentage');
           setRows(null);
+          onResult(null);
           return;
         }
-        setRows(body.data as AttendancePercentageRow[]);
+        const data = body.data as AttendancePercentageRow[];
+        setRows(data);
+        onResult({
+          reportKey: 'attendance-percentage',
+          ...buildAttendancePercentageExport(data, granularity),
+          filters: { date_from: dateFrom, date_to: dateTo, granularity, event_type_ids: eventTypeIds },
+          rowCount: data.length,
+        });
       } catch {
         setLoadError('Failed to load attendance percentage');
         setRows(null);
+        onResult(null);
       }
     });
   }
@@ -290,11 +314,8 @@ function AttendancePercentageSection({ eventTypes, token }: { eventTypes: EventT
   const labelHeader = granularity === 'MEMBER' ? 'Member' : granularity === 'GROUP' ? 'Group' : 'Community';
 
   return (
-    <details className="rounded-xl border border-zinc-200 dark:border-zinc-800">
-      <summary className="cursor-pointer select-none px-4 py-3 text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-        Attendance % by Date Range
-      </summary>
-      <div className="flex flex-col gap-4 border-t border-zinc-200 p-4 dark:border-zinc-800">
+    <div>
+      <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1">
             <label className="text-xs text-zinc-500">From</label>
@@ -367,11 +388,11 @@ function AttendancePercentageSection({ eventTypes, token }: { eventTypes: EventT
           </div>
         )}
       </div>
-    </details>
+    </div>
   );
 }
 
-export default function AttendanceReportBrowser({ events, groups, members, eventTypes, token }: Props) {
+export function AttendanceDetailReport({ events, groups, members, token, timeZone, onResult }: DetailProps) {
   const [eventId, setEventId] = useState('');
   const [eventDate, setEventDate] = useState('');
   const [groupId, setGroupId] = useState('');
@@ -412,12 +433,27 @@ export default function AttendanceReportBrowser({ events, groups, members, event
         if (!res.ok) {
           setLoadError(body?.error?.message ?? 'Failed to load Attendance report');
           setRows(null);
+          onResult(null);
           return;
         }
-        setRows(body.data as AttendanceReportRow[]);
+        const data = body.data as AttendanceReportRow[];
+        setRows(data);
+        onResult({
+          reportKey: 'attendance-detail',
+          ...buildAttendanceDetailExport(data, timeZone),
+          filters: {
+            ...(eventId && { event_id: eventId }),
+            ...(groupId && { group_id: groupId }),
+            ...(memberId && { member_id: memberId }),
+            ...(dateFrom && { date_from: dateFrom }),
+            ...(dateTo && { date_to: dateTo }),
+          },
+          rowCount: data.length,
+        });
       } catch {
         setLoadError('Failed to load Attendance report');
         setRows(null);
+        onResult(null);
       }
     });
   }
@@ -507,7 +543,7 @@ export default function AttendanceReportBrowser({ events, groups, members, event
               {rows.map((row) => (
                 <tr key={`${row.event_id}:${row.member_id}`} className="border-t border-zinc-100 dark:border-zinc-800">
                   <td className="px-4 py-2 text-zinc-700 dark:text-zinc-300">{row.event_name}</td>
-                  <td className="px-4 py-2 text-zinc-700 dark:text-zinc-300">{new Date(row.event_start_datetime).toLocaleDateString()}</td>
+                  <td className="px-4 py-2 text-zinc-700 dark:text-zinc-300">{formatEventDate(row.event_start_datetime, timeZone)}</td>
                   <td className="px-4 py-2 text-zinc-700 dark:text-zinc-300">{row.first_name} {row.last_name}</td>
                   <td className="px-4 py-2 text-zinc-500">{row.self_report_status ?? '—'}</td>
                   <td className="px-4 py-2 text-zinc-500">{row.attendance_status ?? '—'}</td>
@@ -520,9 +556,6 @@ export default function AttendanceReportBrowser({ events, groups, members, event
           </table>
         </div>
       )}
-
-      <AttendanceMatrixSection eventTypes={eventTypes} token={token} />
-      <AttendancePercentageSection eventTypes={eventTypes} token={token} />
     </div>
   );
 }
