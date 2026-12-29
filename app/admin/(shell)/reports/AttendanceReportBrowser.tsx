@@ -48,6 +48,7 @@ interface AttendanceReportRow {
   self_report_status: 'SELF_REPORTED_YES' | 'SELF_REPORTED_NO' | null;
   attendance_status: 'ATTENDED' | 'DID_NOT_ATTEND' | null;
   status: AttendanceReportStatus;
+  reason?: string | null; // FP-329: used by the CSV export only, not rendered
 }
 
 // FP-129
@@ -79,6 +80,7 @@ interface AttendancePercentageRow {
   present: number;
   absent: number;
   percent: number | null;
+  absences?: { event_name: string; start_datetime: string; reason: string | null }[]; // FP-329: CSV only, not rendered
 }
 
 // FP-320: each view reports what its last run showed (or null on error) so the Reports shell can
@@ -544,7 +546,7 @@ export function AttendancePercentageReport({ eventTypes, token, onResult, timeZo
         resetAbsences();
         onResult({
           reportKey: 'attendance-percentage',
-          ...buildAttendancePercentageExport(data, granularity),
+          ...buildAttendancePercentageExport(data, granularity, timeZone),
           filters: {
             date_from: dateFrom,
             date_to: dateTo,

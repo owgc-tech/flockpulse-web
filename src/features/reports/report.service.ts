@@ -8,6 +8,8 @@ import {
   getAttendancePercentage as getAttendancePercentageRepo,
   listActiveMemberLabels as listActiveMemberLabelsRepo,
   getAbsenceDetails as getAbsenceDetailsRepo,
+  getAbsenceDetailsForMembers as getAbsenceDetailsForMembersRepo,
+  type AbsenceExportItem,
   getDashboardEventTypes as getDashboardEventTypesRepo,
   getDashboardEventsForType as getDashboardEventsForTypeRepo,
   getDefaultDashboardEvent as getDefaultDashboardEventRepo,
@@ -120,7 +122,7 @@ export async function getAttendancePercentageReport(
   callerId: string,
   callerRole: Role,
   filters: Omit<AttendancePercentageFilters, 'leaderScopedMemberIds'> & { maxPercent?: number }
-): Promise<{ rows: AttendancePercentageRow[]; meta: AttendancePercentageMeta | null }> {
+): Promise<{ rows: (AttendancePercentageRow & { absences?: AbsenceExportItem[] })[]; meta: AttendancePercentageMeta | null }> {
   const { maxPercent, ...baseFilters } = filters;
   const rows = await getAttendancePercentage(tenantId, callerId, callerRole, baseFilters);
 
@@ -149,7 +151,24 @@ export async function getAttendancePercentageReport(
     };
   }
 
-  return { rows: maxPercent !== undefined ? filterAtOrBelow(rows, maxPercent) : rows, meta };
+  const shown = maxPercent !== undefined ? filterAtOrBelow(rows, maxPercent) : rows;
+
+  // FP-329: MEMBER only. Each returned row carries its absences (date, event, reason) for the CSV export.
+  // Requested only for the rows being returned (already scoped for a Leader); GROUP and COMMUNITY get no new field.
+  if (baseFilters.granularity === 'MEMBER') {
+    const withAbsences = shown.filter((r) => r.absent > 0).map((r) => r.key);
+    const byMember = withAbsences.length > 0
+      ? await getAbsenceDetailsForMembersRepo(tenantId, {
+          memberIds: withAbsences,
+          dateFrom: baseFilters.dateFrom,
+          dateTo: baseFilters.dateTo,
+          eventTypeIds: baseFilters.eventTypeIds,
+        })
+      : new Map<string, AbsenceExportItem[]>();
+    return { rows: shown.map((r) => ({ ...r, absences: byMember.get(r.key) ?? [] })), meta };
+  }
+
+  return { rows: shown, meta };
 }
 
 // FP-322: the absences behind one member's Absent number (date, event, reason). Same scope rule as
