@@ -4,11 +4,13 @@ import {
   getEventExistsForTenant,
   getEventEffectiveStatus,
   getExistingSelfReport,
+  getExistingAttendance,
   insertSelfReportYes,
   callSubmitSelfReportNo,
   getSelfReportById,
 } from './self-report.repository';
 import type { SubmitSelfReportInput, SelfReportResponse } from './self-report.types';
+import { ATTENDANCE_ALREADY_RECORDED_MESSAGE } from './self-report.repository';
 
 function serviceError(code: string, message: string): Error & { code: string } {
   const err = new Error(message) as Error & { code: string };
@@ -53,6 +55,12 @@ export async function submitSelfReport(
   const alreadySubmitted = await getExistingSelfReport(tenantId, eventId, memberId);
   if (alreadySubmitted) {
     throw serviceError('SELF_REPORT_ALREADY_SUBMITTED', 'A self-report has already been submitted for this event');
+  }
+
+  // FP-334: attendance already recorded (by a Leader or Admin on the member's behalf, or by an
+  // override) -> no self-report. Same code and message as the database trigger's refusal.
+  if (await getExistingAttendance(tenantId, eventId, memberId)) {
+    throw serviceError('SELF_REPORT_ALREADY_SUBMITTED', ATTENDANCE_ALREADY_RECORDED_MESSAGE);
   }
 
   if (selfReportStatus === 'SELF_REPORTED_NO') {

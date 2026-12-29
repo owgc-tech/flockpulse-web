@@ -51,6 +51,7 @@ export function resolveAbsenceReason(input: ResolveReasonInput): {
     case 'no_self_report_auto':
       return memberReason ? { reason: memberReason, source: 'member' } : { reason: null, source: null };
     case 'leader_reject':
+    case 'leader_on_behalf':
       return note ? { reason: note, source: 'leader' } : { reason: null, source: null };
     case 'admin_override':
       if (note) return { reason: note, source: 'admin' };
