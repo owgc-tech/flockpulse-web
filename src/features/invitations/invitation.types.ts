@@ -43,4 +43,8 @@ export interface InvitationDisplayRow {
   inviter_name: string;
   invited_at: string;
   responded_at: string | null;
+  // FP-318: set only for an ACCEPTED row whose member is still active (matched on the
+  // invitation's login id, server-side). Never carries an email or login id. Null for
+  // pending, revoked, and accepted rows whose member was since removed.
+  member: { id: string; name: string } | null;
 }

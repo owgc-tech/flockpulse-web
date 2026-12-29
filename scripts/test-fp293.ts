@@ -7,7 +7,7 @@ import { join } from 'path';
 import { shapeMemberForViewer } from '../src/features/members/memberShape';
 import { memberDisplayName } from '../src/features/members/memberDisplay';
 import { shapeTenantSettingsForViewer } from '../src/features/tenant/settingsShape';
-import { blankAcceptedInvitationEmail } from '../src/features/invitations/invitationEmail';
+import { keepInvitationEmailOnlyWhenPending } from '../src/features/invitations/invitationEmail';
 import { assertLocalDb } from './lib/assert-local-db';
 
 assertLocalDb(undefined, { allowUnset: true });
@@ -54,16 +54,16 @@ for (const r of ['LEADER', 'PASTORAL_LEADER', 'MEMBER', 'SOME_FUTURE_ROLE'] as c
     keys(out) === 'logo_url,name,rsvp_nudge_days_1,rsvp_nudge_days_2,rsvp_nudge_days_3', keys(out));
 }
 
-// ---- blankAcceptedInvitationEmail ----
+// ---- keepInvitationEmailOnlyWhenPending (FP-318 renamed it and blanks revoked rows too) ----
 const inv = [
   { id: '1', status: 'ACCEPTED', email: 'a@x.test' },
   { id: '2', status: 'PENDING', email: 'b@x.test' },
   { id: '3', status: 'REVOKED', email: 'c@x.test' },
 ];
-const blanked = blankAcceptedInvitationEmail(inv);
+const blanked = keepInvitationEmailOnlyWhenPending(inv);
 check('ACCEPTED email -> empty string', blanked[0].email === '');
 check('PENDING unchanged', blanked[1].email === 'b@x.test');
-check('REVOKED unchanged', blanked[2].email === 'c@x.test');
+check('REVOKED email -> empty string (FP-318)', blanked[2].email === '');
 check('input rows not mutated', inv[0].email === 'a@x.test');
 
 // ---- memberDisplayName ----

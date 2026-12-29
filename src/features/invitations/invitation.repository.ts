@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { listRoleCatalog } from '@/src/features/role-catalog/role-catalog.service';
 import { ROLE_LABELS } from '@/src/lib/auth/roleLabels';
+import { memberDisplayName } from '@/src/features/members/memberDisplay';
 import type { InvitationDisplayRow, InvitationRow, MemberRole } from './invitation.types';
 
 function serviceClient() {
@@ -60,20 +61,41 @@ export async function listInvitationsWithNames(tenantId: string): Promise<Invita
 
   const groupIds = [...new Set(rows.map(r => r.group_id).filter(Boolean))] as string[];
   const memberIds = [...new Set(rows.map(r => r.invited_by))];
+  // FP-318: the logins of accepted invitations, to find the member each one became.
+  const acceptedUserIds = [
+    ...new Set(rows.filter(r => r.status === 'ACCEPTED' && r.auth_user_id).map(r => r.auth_user_id)),
+  ];
 
-  const [groupsResult, membersResult] = await Promise.all([
+  const [groupsResult, membersResult, acceptedResult] = await Promise.all([
     groupIds.length > 0
       ? db.from('groups').select('id, name').in('id', groupIds)
       : Promise.resolve({ data: [], error: null }),
     db.from('members').select('id, first_name, last_name').in('id', memberIds),
+    // FP-318: active members only (a removed member's name is never loaded), this tenant
+    // only, and no email. complete_registration() sets members.user_id from the
+    // invitation's own login, so this match is exact.
+    acceptedUserIds.length > 0
+      ? db.from('members')
+          .select('id, user_id, first_name, last_name')
+          .eq('tenant_id', tenantId)
+          .in('user_id', acceptedUserIds)
+          .is('deleted_at', null)
+      : Promise.resolve({ data: [], error: null }),
   ]);
 
   if (groupsResult.error) throw groupsResult.error;
   if (membersResult.error) throw membersResult.error;
+  if (acceptedResult.error) throw acceptedResult.error;
 
   const groupMap = new Map((groupsResult.data ?? []).map(g => [g.id, g.name as string]));
   const memberMap = new Map(
     (membersResult.data ?? []).map(m => [m.id, `${m.first_name} ${m.last_name}`])
+  );
+  const acceptedMap = new Map(
+    (acceptedResult.data ?? []).map(m => [
+      m.user_id as string,
+      { id: m.id as string, name: memberDisplayName(m) },
+    ])
   );
 
   // DIP-FP-192-web: same resolve-once-fall-back-to-ROLE_LABELS pattern as
@@ -91,6 +113,7 @@ export async function listInvitationsWithNames(tenantId: string): Promise<Invita
     inviter_name: memberMap.get(r.invited_by) ?? r.invited_by,
     invited_at: r.invited_at,
     responded_at: r.responded_at,
+    member: r.status === 'ACCEPTED' ? (acceptedMap.get(r.auth_user_id) ?? null) : null,
   }));
 }
 

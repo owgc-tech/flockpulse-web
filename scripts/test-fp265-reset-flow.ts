@@ -1,12 +1,13 @@
 /**
  * FP-265 reset-flow tests.
  * Part A: pure helper cases (no network).
- * Part B: local Supabase only (assertLocalDb) — the verifyOtp -> admin.updateUserById -> global
+ * Part B: local Supabase — the verifyOtp -> admin.updateUserById -> global
  *   signOut sequence the Server Action performs, plus the sign-in checks, for an account WITH an
  *   MFA factor (verified TOTP row inserted into the LOCAL auth.mfa_factors via docker exec psql)
  *   and one without (FP-265 adj-1: updateUser at aal1 is refused with insufficient_aal for MFA users).
  * NOT covered: a Server Action cannot be invoked from a plain script, so cookies, redirect() and
  * the pages are covered by the manual browser walk-through, not here.
+ * The whole script runs only with a local Supabase URL: assertLocalDb() runs first, before Part A.
  * Run with local values: NEXT_PUBLIC_SUPABASE_URL/_ANON_KEY/SUPABASE_SERVICE_ROLE_KEY from `supabase status -o env`.
  */
 import { createClient } from '@supabase/supabase-js';
@@ -18,6 +19,9 @@ import {
   validateNewPassword,
 } from '../src/features/auth/reset-password';
 import { isFromApp, APP_RETURN_URL } from '../src/features/auth/reset-from-app';
+
+// FP-263/FP-316: refuse anything but the local Supabase before any test runs.
+assertLocalDb();
 
 let failed = 0;
 function check(name: string, ok: boolean) {
@@ -160,7 +164,6 @@ async function flow(label: string, withMfa: boolean) {
 }
 
 async function partB() {
-  assertLocalDb();
   await flow('mfa', true);
   await flow('no-mfa', false);
 }
