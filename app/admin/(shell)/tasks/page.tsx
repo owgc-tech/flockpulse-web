@@ -23,7 +23,7 @@ export default async function TasksPage() {
   const tasks = await listTasks(tenantId, true);
 
   return (
-    <div className="px-6 py-8">
+    <div className="px-4 py-8 md:px-6">
       <div className="mx-auto max-w-5xl">
         <div className="mb-6">
           <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">Tasks</h1>
