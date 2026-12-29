@@ -3,6 +3,7 @@
 import { useState, useTransition, useEffect } from 'react';
 import type { InvitationDisplayRow, InvitationStatus } from '@/src/features/invitations/invitation.types';
 import { invitationInvitee } from '@/src/features/invitations/invitationInvitee';
+import { invitationCardLines } from '@/src/features/invitations/invitationCard';
 
 interface Props {
   initialInvitations: InvitationDisplayRow[];
@@ -74,7 +75,7 @@ export default function InvitationsTable({ initialInvitations, token, tenantName
   return (
     <div className="flex flex-col gap-4">
       {/* Status filter */}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {(['ALL', 'PENDING', 'ACCEPTED', 'REVOKED'] as const).map(s => (
           <button
             key={s}
@@ -101,7 +102,51 @@ export default function InvitationsTable({ initialInvitations, token, tenantName
           No invitations{filter !== 'ALL' ? ` with status ${STATUS_LABELS[filter]}` : ''}.
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
+        <>
+        {/* FP-331: below xl each invitation is a card with everything the table shows. */}
+        <ul className="flex flex-col gap-3 xl:hidden">
+          {visible.map(inv => {
+            const invitee = invitationInvitee(inv, canManage);
+            return (
+              <li key={inv.id} className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
+                <div className="flex items-start justify-between gap-3">
+                  <div className={`min-w-0 break-words text-sm font-medium [overflow-wrap:anywhere] ${invitee.muted ? 'text-zinc-500 dark:text-zinc-400' : 'text-zinc-900 dark:text-zinc-100'}`}>
+                    {invitee.href ? (
+                      <a href={invitee.href} className="underline-offset-2 hover:underline">{invitee.text}</a>
+                    ) : (
+                      invitee.text
+                    )}
+                  </div>
+                  <span className={`inline-block flex-shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_CLASSES[inv.status]}`}>
+                    {STATUS_LABELS[inv.status]}
+                  </span>
+                </div>
+                <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                  {invitationCardLines(inv).map(line => (
+                    <div key={line.label} className="contents">
+                      <dt className="text-zinc-500 dark:text-zinc-400">{line.label}</dt>
+                      <dd className="min-w-0 break-words text-zinc-700 dark:text-zinc-300">{line.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {canManage && inv.status === 'PENDING' && (
+                  <div className="mt-4 border-t border-zinc-100 pt-3 dark:border-zinc-800">
+                    <button
+                      onClick={() => handleRevoke(inv.id, inv.email)}
+                      disabled={revoking === inv.id || isPending}
+                      className="flex min-h-11 w-full items-center justify-center rounded-lg border border-red-200 px-3 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950"
+                    >
+                      {revoking === inv.id ? 'Revoking…' : 'Revoke'}
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+
+        {/* xl and up: the table, in a box that scrolls sideways instead of cutting off. */}
+        <div className="hidden overflow-x-auto rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950 xl:block">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-zinc-100 dark:border-zinc-800">
@@ -143,7 +188,7 @@ export default function InvitationsTable({ initialInvitations, token, tenantName
                       {inv.responded_at ? new Date(inv.responded_at).toLocaleDateString() : '—'}
                     </td>
                     {canManage && (
-                      <td className="px-4 py-3">
+                      <td className="whitespace-nowrap px-4 py-3">
                         {inv.status === 'PENDING' && (
                           <button
                             onClick={() => handleRevoke(inv.id, inv.email)}
@@ -161,6 +206,7 @@ export default function InvitationsTable({ initialInvitations, token, tenantName
             </tbody>
           </table>
         </div>
+        </>
       )}
     </div>
   );
