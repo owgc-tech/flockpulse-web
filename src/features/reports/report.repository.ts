@@ -1196,7 +1196,12 @@ export interface DashboardStatsResult {
     rounded: number | null;
     rating_count: number;
     breakdown: { star: number; count: number }[];
-    feedback: { star_rating: number | null; feedback: string }[];
+    // Default: { star_rating, feedback } only. FP-333: for Admin tier asking for hidden
+    // comments, every entry is { id, star_rating, feedback, hidden }.
+    feedback: (
+      | { star_rating: number | null; feedback: string }
+      | { id: string; star_rating: number | null; feedback: string; hidden: boolean }
+    )[];
   };
   // DIP-FP-197-web: Announcement-type events have no attendance/rsvp/rating
   // data (FP-191's design routes them through announcement_acknowledgements
@@ -1217,14 +1222,19 @@ export interface DashboardStatsResult {
 //
 // Feedback anonymization (FP-257): ratings and feedback are read from event_feedback,
 // a table that holds only id, tenant_id, event_id, star_rating and feedback — no author,
-// no report id, no time. The query selects star_rating, feedback only (never id), and the
-// feedback list is shuffled before it is sorted by rating, so the order never reflects
-// submission order either.
+// no report id, no time. The feedback list is shuffled before it is sorted by rating, so the
+// order never reflects submission order either.
+//
+// FP-333: the query now also selects id and is_hidden. The id is returned ONLY to an
+// Admin-tier caller who asks for hidden comments (options.includeHidden), so an Admin can
+// hide one; ids are random UUIDs and are never revealed to anyone else. Hidden comments are
+// left out of the default list but still count in average, rounded, rating_count and breakdown.
 //
 // Round-half-up via Math.round() for rating.rounded, matching the
 // convention used elsewhere in this file.
 export async function getDashboardStats(
-  tenantId: string, memberId: string, role: Role, eventId: string
+  tenantId: string, memberId: string, role: Role, eventId: string,
+  options?: { includeHidden?: boolean }
 ): Promise<DashboardStatsResult> {
   const db = serviceClient();
 
@@ -1359,17 +1369,20 @@ export async function getDashboardStats(
   }
 
   // Card 3: rating + feedback — anonymized (see doc comment above). Reads
-  // event_feedback: SELECT list is exactly star_rating, feedback — no id, no member,
-  // no join. average is the raw mean; rounded is Math.round(average) —
+  // event_feedback: id, star_rating, feedback, is_hidden — no member, no join.
+  // average is the raw mean; rounded is Math.round(average) —
   // split so mobile can choose which to display, per DIP-FP-182-web-adj-1.
   const { data: ratingRows, error: ratingError } = await db
     .from('event_feedback')
-    .select('star_rating, feedback')
+    .select('id, star_rating, feedback, is_hidden')
     .eq('event_id', eventId)
     .eq('tenant_id', tenantId);
   if (ratingError) throw ratingError;
 
-  const typedRatingRows = (ratingRows ?? []) as { star_rating: number | null; feedback: string | null }[];
+  const typedRatingRows = (ratingRows ?? []) as {
+    id: string; star_rating: number | null; feedback: string | null; is_hidden: boolean;
+  }[];
+  // FP-333: the numbers below use ALL rows, hidden or not.
   const ratings = typedRatingRows.map((r) => r.star_rating).filter((r): r is number => r !== null);
   const averageRating = ratings.length > 0
     ? ratings.reduce((sum, r) => sum + r, 0) / ratings.length
@@ -1383,11 +1396,21 @@ export async function getDashboardStats(
     star,
     count: ratings.filter((r) => r === star).length,
   }));
-  const feedback = orderAnonymousFeedback(
-    typedRatingRows
-      .filter((r): r is { star_rating: number | null; feedback: string } => !!r.feedback && r.feedback.trim().length > 0)
-      .map((r) => ({ star_rating: r.star_rating, feedback: r.feedback })),
+  // Only an Admin-tier caller who asks gets hidden comments and ids; everyone else gets the
+  // default shape. Ordering is the unchanged shuffle-then-rating sort — never by id.
+  const withIds = options?.includeHidden === true && isAdminTier(role);
+  const commentRows = typedRatingRows.filter(
+    (r): r is typeof r & { feedback: string } => !!r.feedback && r.feedback.trim().length > 0,
   );
+  const feedback = withIds
+    ? orderAnonymousFeedback(
+        commentRows.map((r) => ({ id: r.id, star_rating: r.star_rating, feedback: r.feedback, hidden: r.is_hidden })),
+      )
+    : orderAnonymousFeedback(
+        commentRows
+          .filter((r) => !r.is_hidden)
+          .map((r) => ({ star_rating: r.star_rating, feedback: r.feedback })),
+      );
 
   return {
     attendance: {

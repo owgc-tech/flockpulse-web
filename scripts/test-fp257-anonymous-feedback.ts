@@ -135,7 +135,12 @@ async function main() {
   const stats = await getDashboardStats(one.T, m.admin.id, 'ADMIN', E1);
   const entry = stats.rating?.feedback.find((f) => f.feedback === phrase);
   check('the Board shows the phrase with its rating', !!entry && entry!.star_rating === 4);
-  check('...and that entry carries only star_rating and feedback', eq(Object.keys(entry ?? {}).sort(), ['feedback', 'star_rating']));
+  // FP-333: this is the DEFAULT response (no include_hidden option) of an Admin, plus a Leader's:
+  // both must carry exactly star_rating and feedback. (Admin tier can now ask for ids; see test-fp333.)
+  const leaderStats = await getDashboardStats(one.T, m.A.id, 'LEADER', E1);
+  const leaderEntry = leaderStats.rating?.feedback.find((f) => f.feedback === phrase);
+  check('...and that entry carries only star_rating and feedback (default response, Admin and Leader)',
+    eq(Object.keys(entry ?? {}).sort(), ['feedback', 'star_rating']) && eq(Object.keys(leaderEntry ?? {}).sort(), ['feedback', 'star_rating']));
   check('Board numbers for E1: average 4, rounded 4, count 1, breakdown', stats.rating?.average === 4 && stats.rating?.rounded === 4 && stats.rating?.rating_count === 1
     && eq(stats.rating?.breakdown, [{ star: 5, count: 0 }, { star: 4, count: 1 }, { star: 3, count: 0 }, { star: 2, count: 0 }, { star: 1, count: 0 }]));
   const stats2 = await getDashboardStats(one.T, m.admin.id, 'ADMIN', E2);
