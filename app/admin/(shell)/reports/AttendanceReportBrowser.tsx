@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition, type Dispatch, type SetStateAction } from 'react';
+import { createPortal } from 'react-dom';
 import { filterByLocalDate } from '@/src/lib/dateFilter';
 import { memberDisplayName } from '@/src/features/members/memberDisplay';
 import { formatEventDate } from '@/src/lib/dateFormat';
@@ -13,6 +14,7 @@ import {
   type ExportPayload,
 } from '@/src/features/reports/reportExport';
 import { parseMaxPercent, type AttendancePercentageMeta } from '@/src/features/reports/attendanceThreshold';
+import type { AbsenceItem } from '@/src/features/reports/absenceReasons';
 
 interface Option {
   id: string;
@@ -258,10 +260,186 @@ export function AttendanceMatrixReport({ eventTypes, token, onResult }: EventTyp
   );
 }
 
+// FP-322: the Absent number in a Member row opens a card with each missed meeting (date, event, reason).
+// The table sits in an overflow-x-auto wrapper that would clip an absolutely positioned card, so the card
+// is portalled to document.body with fixed positioning. Reasons are personal text and stay on screen only.
+type AbsenceLoad = { status: 'loading' } | { status: 'error' } | { status: 'ok'; items: AbsenceItem[] };
+interface OpenCard {
+  memberId: string;
+  pinned: boolean;
+}
+
+const REASON_SOURCE_LABEL = { member: 'Member:', leader: 'Leader:', admin: 'Admin:' } as const;
+const CARD_MAX_HEIGHT_PX = 256; // 16rem
+
+function AbsenceCell({
+  memberId,
+  label,
+  count,
+  timeZone,
+  entry,
+  openCard,
+  setOpenCard,
+  ensureLoaded,
+}: {
+  memberId: string;
+  label: string;
+  count: number;
+  timeZone: string;
+  entry: AbsenceLoad | undefined;
+  openCard: OpenCard | null;
+  setOpenCard: Dispatch<SetStateAction<OpenCard | null>>;
+  ensureLoaded: (memberId: string) => void;
+}) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number; width: number } | null>(null);
+  const isOpen = openCard?.memberId === memberId;
+  const pinned = isOpen && openCard.pinned;
+
+  function clearTimer() {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  }
+
+  // Cleared on unmount so a pending hover never fires on a row that is gone.
+  useEffect(() => clearTimer, []);
+
+  function place() {
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const width = Math.min(window.innerWidth * 0.9, 384); // min(90vw, 24rem)
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+    const spaceBelow = window.innerHeight - rect.bottom;
+    // Under the button; above it when there is no room below and more room above.
+    if (spaceBelow < CARD_MAX_HEIGHT_PX + 12 && rect.top > spaceBelow) {
+      setPos({ left, bottom: window.innerHeight - rect.top + 4, width });
+    } else {
+      setPos({ left, top: rect.bottom + 4, width });
+    }
+  }
+
+  function openNow(pin: boolean) {
+    clearTimer();
+    place();
+    ensureLoaded(memberId);
+    setOpenCard({ memberId, pinned: pin });
+  }
+
+  function scheduleHoverOpen() {
+    clearTimer();
+    timer.current = setTimeout(() => openNow(false), 150);
+  }
+
+  // Hover-opened cards close shortly after the pointer leaves; a click pins the card open.
+  function scheduleHoverClose() {
+    clearTimer();
+    timer.current = setTimeout(() => {
+      setOpenCard((c) => (c && c.memberId === memberId && !c.pinned ? null : c));
+    }, 150);
+  }
+
+  function handleClick() {
+    clearTimer();
+    if (isOpen && pinned) setOpenCard(null);
+    else openNow(true);
+  }
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const closeIt = () => setOpenCard((c) => (c && c.memberId === memberId ? null : c));
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      closeIt();
+      buttonRef.current?.focus();
+    };
+    const onDown = (e: Event) => {
+      const t = e.target as Node;
+      if (cardRef.current?.contains(t) || buttonRef.current?.contains(t)) return;
+      closeIt();
+    };
+    // A scroll inside the card itself must not close it.
+    const onScroll = (e: Event) => {
+      if (e.target instanceof Node && cardRef.current?.contains(e.target)) return;
+      closeIt();
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('touchstart', onDown);
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', closeIt);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('touchstart', onDown);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', closeIt);
+    };
+  }, [isOpen, memberId, setOpenCard]);
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        onClick={handleClick}
+        onPointerEnter={(e) => { if (e.pointerType === 'mouse') scheduleHoverOpen(); }}
+        onPointerLeave={(e) => { if (e.pointerType === 'mouse') scheduleHoverClose(); }}
+        className="cursor-pointer underline decoration-dotted underline-offset-4 hover:text-zinc-900 dark:hover:text-zinc-100"
+      >
+        {count}
+      </button>
+      {isOpen && pos && createPortal(
+        <div
+          ref={cardRef}
+          role="dialog"
+          aria-label={`Absences for ${label}`}
+          onPointerEnter={(e) => { if (e.pointerType === 'mouse') clearTimer(); }}
+          onPointerLeave={(e) => { if (e.pointerType === 'mouse') scheduleHoverClose(); }}
+          style={{ position: 'fixed', left: pos.left, top: pos.top, bottom: pos.bottom, width: pos.width, maxHeight: `${CARD_MAX_HEIGHT_PX}px` }}
+          className="z-50 overflow-y-auto rounded-xl border border-zinc-200 bg-white p-3 text-left shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
+        >
+          {!entry || entry.status === 'loading' ? (
+            <p className="text-sm text-zinc-500">Loading...</p>
+          ) : entry.status === 'error' ? (
+            <p className="text-sm text-red-600 dark:text-red-400">Could not load the reasons. Try again.</p>
+          ) : entry.items.length === 0 ? (
+            <p className="text-sm text-zinc-500">No absences found.</p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {entry.items.map((item) => (
+                <li key={item.event_id}>
+                  <div className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                    {formatEventDate(item.start_datetime, timeZone)} · {item.event_name}
+                  </div>
+                  {item.reason_source === 'no_report' ? (
+                    <div className="text-xs italic text-zinc-500">{item.reason}</div>
+                  ) : item.reason ? (
+                    <div className="text-xs text-zinc-700 dark:text-zinc-300">
+                      {item.reason_source ? `${REASON_SOURCE_LABEL[item.reason_source]} ` : ''}{item.reason}
+                    </div>
+                  ) : (
+                    <div className="text-xs italic text-zinc-500">No reason given</div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}
+
 // FP-130: date-range attendance percentage at Member/Group/Community
 // granularity. Additive section below the existing detail table, same as
 // the matrix section above.
-export function AttendancePercentageReport({ eventTypes, token, onResult }: EventTypeViewProps) {
+export function AttendancePercentageReport({ eventTypes, token, onResult, timeZone }: EventTypeViewProps & { timeZone: string }) {
   const [eventTypeIds, setEventTypeIds] = useState<string[]>([]);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
@@ -270,10 +448,59 @@ export function AttendancePercentageReport({ eventTypes, token, onResult }: Even
   const [rows, setRows] = useState<AttendancePercentageRow[] | null>(null);
   // FP-321: who has no data, and what the run that produced `rows` used (the inputs can change afterwards).
   const [meta, setMeta] = useState<AttendancePercentageMeta | null>(null);
-  const [ranWith, setRanWith] = useState<{ maxPercent?: number; granularity: AttendanceGranularity } | null>(null);
+  const [ranWith, setRanWith] = useState<{
+    maxPercent?: number;
+    granularity: AttendanceGranularity;
+    dateFrom: string;
+    dateTo: string;
+    eventTypeIds: string[];
+  } | null>(null);
+  // FP-322: absence cards. The cache belongs to one run: it is replaced (and the open card closed) every
+  // time a run finishes, and a response that arrives for an older run is dropped.
+  const [openCard, setOpenCard] = useState<OpenCard | null>(null);
+  const [absences, setAbsences] = useState<Record<string, AbsenceLoad>>({});
+  const absencesRef = useRef<Record<string, AbsenceLoad>>({}); // read in event handlers only, mirrors `absences`
+  const absenceRun = useRef(0);
+
+  function setAbsence(run: number, memberId: string, value: AbsenceLoad) {
+    if (run !== absenceRun.current) return; // an older run's answer is dropped
+    absencesRef.current = { ...absencesRef.current, [memberId]: value };
+    setAbsences(absencesRef.current);
+  }
   const [loadError, setLoadError] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
   const [isPending, startTransition] = useTransition();
+
+  function resetAbsences() {
+    absenceRun.current += 1;
+    absencesRef.current = {};
+    setAbsences({});
+    setOpenCard(null);
+  }
+
+  function ensureLoaded(memberId: string) {
+    const existing = absencesRef.current[memberId];
+    if (!ranWith || (existing && existing.status !== 'error')) return;
+    const run = absenceRun.current;
+    setAbsence(run, memberId, { status: 'loading' });
+
+    const params = new URLSearchParams();
+    params.set('member_id', memberId);
+    params.set('date_from', ranWith.dateFrom);
+    params.set('date_to', ranWith.dateTo);
+    for (const id of ranWith.eventTypeIds) params.append('event_type_id', id);
+
+    fetch(`/api/reports/attendance/percentage/absences?${params.toString()}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error('request failed');
+        const body = await res.json();
+        return (body?.data?.items ?? []) as AbsenceItem[];
+      })
+      .then((items) => setAbsence(run, memberId, { status: 'ok', items }))
+      .catch(() => setAbsence(run, memberId, { status: 'error' }));
+  }
 
   function handleRun() {
     if (!dateFrom || !dateTo) {
@@ -306,13 +533,15 @@ export function AttendancePercentageReport({ eventTypes, token, onResult }: Even
           setLoadError(body?.error?.message ?? 'Failed to load attendance percentage');
           setRows(null);
           setMeta(null);
+          resetAbsences();
           onResult(null);
           return;
         }
         const data = body.data as AttendancePercentageRow[];
         setRows(data);
         setMeta((body.meta ?? null) as AttendancePercentageMeta | null);
-        setRanWith({ maxPercent: usedMax, granularity });
+        setRanWith({ maxPercent: usedMax, granularity, dateFrom, dateTo, eventTypeIds });
+        resetAbsences();
         onResult({
           reportKey: 'attendance-percentage',
           ...buildAttendancePercentageExport(data, granularity),
@@ -329,6 +558,7 @@ export function AttendancePercentageReport({ eventTypes, token, onResult }: Even
         setLoadError('Failed to load attendance percentage');
         setRows(null);
         setMeta(null);
+        resetAbsences();
         onResult(null);
       }
     });
@@ -435,7 +665,22 @@ export function AttendancePercentageReport({ eventTypes, token, onResult }: Even
                   <tr key={row.key} className="border-t border-zinc-100 dark:border-zinc-800">
                     <td className="px-4 py-2 text-zinc-700 dark:text-zinc-300">{row.label}</td>
                     <td className="px-4 py-2 text-zinc-600 dark:text-zinc-400">{row.present}</td>
-                    <td className="px-4 py-2 text-zinc-600 dark:text-zinc-400">{row.absent}</td>
+                    <td className="px-4 py-2 text-zinc-600 dark:text-zinc-400">
+                      {ranWith?.granularity === 'MEMBER' && row.absent > 0 ? (
+                        <AbsenceCell
+                          memberId={row.key}
+                          label={row.label}
+                          count={row.absent}
+                          timeZone={timeZone}
+                          entry={absences[row.key]}
+                          openCard={openCard}
+                          setOpenCard={setOpenCard}
+                          ensureLoaded={ensureLoaded}
+                        />
+                      ) : (
+                        row.absent
+                      )}
+                    </td>
                     <td className="px-4 py-2 font-medium text-zinc-700 dark:text-zinc-300">{formatPercent(row.percent)}</td>
                   </tr>
                 ))}

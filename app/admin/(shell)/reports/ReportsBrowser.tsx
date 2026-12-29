@@ -149,7 +149,7 @@ export default function ReportsBrowser({ events, groups, members, eventTypes, ti
         <AttendanceMatrixReport eventTypes={eventTypes} token={token} onResult={handleResult} />
       )}
       {report === 'attendance-percentage' && (
-        <AttendancePercentageReport eventTypes={eventTypes} token={token} onResult={handleResult} />
+        <AttendancePercentageReport eventTypes={eventTypes} token={token} timeZone={timeZone} onResult={handleResult} />
       )}
     </div>
   );

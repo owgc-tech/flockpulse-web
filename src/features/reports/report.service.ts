@@ -7,6 +7,7 @@ import {
   getAttendanceMatrixByEventType as getAttendanceMatrixByEventTypeRepo,
   getAttendancePercentage as getAttendancePercentageRepo,
   listActiveMemberLabels as listActiveMemberLabelsRepo,
+  getAbsenceDetails as getAbsenceDetailsRepo,
   getDashboardEventTypes as getDashboardEventTypesRepo,
   getDashboardEventsForType as getDashboardEventsForTypeRepo,
   getDefaultDashboardEvent as getDefaultDashboardEventRepo,
@@ -25,6 +26,7 @@ import {
   type DefaultDashboardEvent,
   type DashboardStatsResult,
 } from './report.repository';
+import type { AbsenceItem } from './absenceReasons';
 import {
   computeNoDataMembers,
   filterAtOrBelow,
@@ -148,6 +150,21 @@ export async function getAttendancePercentageReport(
   }
 
   return { rows: maxPercent !== undefined ? filterAtOrBelow(rows, maxPercent) : rows, meta };
+}
+
+// FP-322: the absences behind one member's Absent number (date, event, reason). Same scope rule as
+// every report here: Admin-tier is unrestricted, a Leader may only ask about their assigned members.
+export async function getAbsenceDetailsForMember(
+  tenantId: string,
+  callerId: string,
+  callerRole: Role,
+  filters: { memberId: string; dateFrom: string; dateTo: string; eventTypeIds?: string[] }
+): Promise<AbsenceItem[]> {
+  const scope = await resolveLeaderScope(tenantId, callerId, callerRole);
+  if (scope !== null && !scope.includes(filters.memberId)) {
+    throw serviceError('FORBIDDEN_SCOPE', 'This member is not assigned to you');
+  }
+  return getAbsenceDetailsRepo(tenantId, filters);
 }
 
 // DIP-FP-182-web: mobile Dashboard tab. Thin pass-throughs — no

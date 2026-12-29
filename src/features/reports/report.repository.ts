@@ -4,6 +4,7 @@ import { isAdminTier, type Role } from '@/src/lib/auth/middleware';
 import { orderAnonymousFeedback } from './anonymous-feedback';
 import { memberDisplayName } from '@/src/features/members/memberDisplay';
 import { deriveSlotAttendance } from './derivedAbsence';
+import { resolveAbsenceReason, sortNewestFirst, type AbsenceItem } from './absenceReasons';
 
 function serviceClient() {
   return createClient(
@@ -813,6 +814,107 @@ export async function listActiveMemberLabels(
     if (page.length < PAGE) break;
   }
   return out;
+}
+
+// FP-322: the absences behind one member's Absent number on the Attendance % report, with date,
+// event name and reason. Built on getEligibleAttendanceRows (the same function the percentage uses),
+// so the list always has exactly as many items as the Absent figure for the same member and filters.
+// Reasons are personal text: read here for display only; nothing in this function writes or logs them.
+export interface AbsenceDetailsFilters {
+  memberId: string;
+  dateFrom: string;
+  dateTo: string;
+  eventTypeIds?: string[];
+}
+
+export async function getAbsenceDetails(
+  tenantId: string,
+  filters: AbsenceDetailsFilters
+): Promise<AbsenceItem[]> {
+  const eligible = await getEligibleAttendanceRows(tenantId, {
+    eventTypeIds: filters.eventTypeIds,
+    dateFrom: filters.dateFrom,
+    dateTo: filters.dateTo,
+    memberIdFilter: [filters.memberId],
+  });
+  const absences = eligible.filter((r) => r.attendance_status === 'DID_NOT_ATTEND');
+  if (absences.length === 0) return [];
+
+  const db = serviceClient();
+  const PAGE = 1000;
+  const CHUNK = 200;
+  async function readAll<T>(
+    build: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>
+  ): Promise<T[]> {
+    const out: T[] = [];
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await build(from, from + PAGE - 1);
+      if (error) throw error;
+      const page = (data ?? []) as T[];
+      out.push(...page);
+      if (page.length < PAGE) break;
+    }
+    return out;
+  }
+  function chunked<T>(items: T[]): T[][] {
+    const chunks: T[][] = [];
+    for (let i = 0; i < items.length; i += CHUNK) chunks.push(items.slice(i, i + CHUNK));
+    return chunks;
+  }
+
+  const eventIds = [...new Set(absences.map((r) => r.event_id))];
+  const eventNames = new Map<string, string>();
+  for (const ids of chunked(eventIds)) {
+    const rows = await readAll<{ id: string; name: string }>((from, to) =>
+      db.from('events').select('id, name').eq('tenant_id', tenantId).in('id', ids)
+        .order('id', { ascending: true }).range(from, to)
+    );
+    for (const e of rows) eventNames.set(e.id, e.name);
+  }
+
+  // Recorded absences only: a derived one has no attendance row and no self-report to read.
+  const recordedEventIds = [...new Set(absences.filter((r) => !r.derived_absence).map((r) => r.event_id))];
+  const attendanceByEvent = new Map<string, { confirmation_type: string | null; leader_note: string | null; self_report_id: string | null }>();
+  for (const ids of chunked(recordedEventIds)) {
+    const rows = await readAll<{
+      event_id: string; confirmation_type: string | null; leader_note: string | null; self_report_id: string | null;
+    }>((from, to) =>
+      db.from('attendance').select('event_id, confirmation_type, leader_note, self_report_id')
+        .eq('tenant_id', tenantId).eq('member_id', filters.memberId).in('event_id', ids)
+        .order('id', { ascending: true }).range(from, to)
+    );
+    for (const a of rows) attendanceByEvent.set(a.event_id, a);
+  }
+
+  const selfReportIds = [...new Set(
+    [...attendanceByEvent.values()].map((a) => a.self_report_id).filter((id): id is string => !!id)
+  )];
+  const selfReportReason = new Map<string, string | null>();
+  for (const ids of chunked(selfReportIds)) {
+    const rows = await readAll<{ id: string; reason: string | null }>((from, to) =>
+      db.from('member_attendance_reports').select('id, reason').eq('tenant_id', tenantId).in('id', ids)
+        .order('id', { ascending: true }).range(from, to)
+    );
+    for (const r of rows) selfReportReason.set(r.id, r.reason);
+  }
+
+  const items: AbsenceItem[] = absences.map((r) => {
+    const a = attendanceByEvent.get(r.event_id);
+    const { reason, source } = resolveAbsenceReason({
+      derived: r.derived_absence === true,
+      confirmation_type: a?.confirmation_type ?? null,
+      leader_note: a?.leader_note ?? null,
+      self_report_reason: a?.self_report_id ? (selfReportReason.get(a.self_report_id) ?? null) : null,
+    });
+    return {
+      event_id: r.event_id,
+      event_name: eventNames.get(r.event_id) ?? '',
+      start_datetime: r.start_datetime,
+      reason,
+      reason_source: source,
+    };
+  });
+  return sortNewestFirst(items);
 }
 
 // ── DIP-FP-182-web: mobile Dashboard tab ─────────────────────────────────
