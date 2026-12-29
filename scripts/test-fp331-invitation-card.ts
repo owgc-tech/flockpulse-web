@@ -71,13 +71,13 @@ eq('no responded date shows the dash', cardCells(row({ responded_at: null })).re
 const removed = row({ status: 'ACCEPTED', responded_at: RESPONDED, member: null, inviter_name: 'Deactivated User' });
 eq('removed member: invitee reads "Removed member"', invitationInvitee(removed, true).text, 'Removed member');
 eq('removed inviter name is shown as given', cardCells(removed).inviter, 'Deactivated User');
-check('removed member: card lines contain no email', !JSON.stringify(invitationCardLines(removed)).includes('example.com'));
+check('removed member: card lines contain no email', !JSON.stringify(invitationCardLines(removed)).includes('@'));
 
 for (const [name, inv] of [['pending', pending], ['accepted', accepted], ['revoked', revoked], ['no group', row({ group_name: null })], ['removed', removed]] as const) {
   eq(`card cells equal the table's cells: ${name}`, cardCells(inv), tableCells(inv));
 }
 check('the helper never returns the email or status (those are the invitee and badge)',
-  !JSON.stringify(invitationCardLines(pending)).includes('ann@example.com') && invitationCardLines(pending).length === 5);
+  !JSON.stringify(invitationCardLines(pending)).includes('ann@') && invitationCardLines(pending).length === 5);
 
 console.log(`\n${total - failed}/${total} passed`);
 process.exit(failed === 0 ? 0 : 1);
