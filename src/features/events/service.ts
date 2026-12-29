@@ -219,6 +219,7 @@ export async function createEvent(input: CreateEventInput) {
   }
 
   // App-layer validation — defense-in-depth on top of DB triggers.
+  await validateEventTypeId(input.eventTypeId, input.tenantId);
   if (input.talkId) {
     await validateTalkIdForEvent(input.talkId, input.tenantId);
   }
