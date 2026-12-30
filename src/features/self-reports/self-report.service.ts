@@ -11,6 +11,8 @@ import {
 } from './self-report.repository';
 import type { SubmitSelfReportInput, SelfReportResponse } from './self-report.types';
 import { ATTENDANCE_ALREADY_RECORDED_MESSAGE } from './self-report.repository';
+import { getTenantFeedbackEnabled, getEventFeedbackInfo } from '@/src/features/event-feedback/event-feedback.repository';
+import { isFeedbackEnabled, FEEDBACK_OFF_MESSAGE } from '@/src/features/event-feedback/feedbackSetting';
 
 function serviceError(code: string, message: string): Error & { code: string } {
   const err = new Error(message) as Error & { code: string };
@@ -96,6 +98,19 @@ export async function submitSelfReport(
   }
   if (starRating !== undefined && (!Number.isInteger(starRating) || starRating < 1 || starRating > 5)) {
     throw serviceError('VALIDATION_ERROR', 'star_rating must be an integer between 1 and 5');
+  }
+
+  // FP-335: a rating or a comment for an event whose effective setting is off is refused. A Yes
+  // report with neither (null, missing or blank) still works. The NO path is unchanged.
+  const sendsFeedback = (feedback != null && feedback.trim() !== '') || starRating != null;
+  if (sendsFeedback) {
+    const [communityEnabled, eventInfo] = await Promise.all([
+      getTenantFeedbackEnabled(tenantId),
+      getEventFeedbackInfo(tenantId, eventId),
+    ]);
+    if (!isFeedbackEnabled(communityEnabled, eventInfo?.feedback_enabled)) {
+      throw serviceError('VALIDATION_ERROR', FEEDBACK_OFF_MESSAGE);
+    }
   }
 
   // reason on a Yes report is silently ignored — lower-stakes than Yes-only fields on No.

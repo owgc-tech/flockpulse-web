@@ -43,8 +43,12 @@ export const PATCH = (req: NextRequest, { params }: { params: Promise<{ id: stri
     const {
       name, startDatetime, endDatetime, locationName, locationAddress, target, eventTypeId, talkId,
       onlineMeetingResourceId, onlineMeetingUrl, onlineMeetingPlatformLabel,
-      rsvpClosureDays, announcementBody, guestsAllowed,
+      rsvpClosureDays, announcementBody, guestsAllowed, feedbackEnabled,
     } = body;
+    // FP-335: strict boolean, checked before anything is written.
+    if (feedbackEnabled !== undefined && typeof feedbackEnabled !== 'boolean') {
+      return errorResponse('VALIDATION_ERROR', 'feedbackEnabled must be true or false', 400);
+    }
 
     // FP-219: server-side enforcement of the address length/junk check — only
     // when the field is actually being updated (PATCH may omit it).
@@ -79,6 +83,8 @@ export const PATCH = (req: NextRequest, { params }: { params: Promise<{ id: stri
         rsvpClosureDays,
         announcementBody,
         guestsAllowed,
+        feedbackEnabled,
+        actorRole: ctx.role,
         actorMemberId: ctx.memberId,
       }, isExactlyLeaderTier(ctx.role) ? ctx.memberId : undefined);
       return NextResponse.json({ data: event });
