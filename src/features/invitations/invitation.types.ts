@@ -41,6 +41,9 @@ export interface InvitationDisplayRow {
   status: InvitationStatus;
   group_name: string | null;
   inviter_name: string;
+  // FP-338: true when the viewer sent this invitation (decides who sees Revoke). A flag
+  // only; the inviter's id is never sent to the browser.
+  invited_by_me: boolean;
   invited_at: string;
   responded_at: string | null;
   // FP-318: set only for an ACCEPTED row whose member is still active (matched on the

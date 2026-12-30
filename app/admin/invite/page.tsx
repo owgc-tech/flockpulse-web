@@ -2,10 +2,11 @@ import { redirect } from 'next/navigation';
 import { createSupabaseServerClient } from '@/src/lib/supabase/server';
 import { listGroups } from '@/src/features/groups/service';
 import { listRoleCatalog } from '@/src/features/role-catalog/role-catalog.service';
-import { isAdminTier, type Role } from '@/src/lib/auth/middleware';
+import { isAdminTier, isLeaderTierOrAbove, type Role } from '@/src/lib/auth/middleware';
+import { filterRoleCatalogForInviter } from '@/src/features/invitations/invitationPermissions';
 import InviteForm from './InviteForm';
 
-// Server Component — resolves the calling Admin's auth token and groups list,
+// Server Component — resolves the caller's auth token and groups list,
 // then passes them to the interactive InviteForm Client Component.
 // Route is protected by proxy.ts (session + MFA trust) — this page only
 // needs to read claims and fetch the groups list.
@@ -18,11 +19,9 @@ export default async function InvitePage() {
   const role = user.app_metadata?.role as Role | undefined;
   const token = (await supabase.auth.getSession()).data.session?.access_token;
 
-  // DIP-FP-114-web: sending invitations stays Admin-tier-only, excluded for
-  // Leader-tier — isAdminTier() also fixes the FP-113 Admin-tier-synonym gap
-  // the old literal `role !== 'ADMIN'` check had (SR_COORDINATOR/COORDINATOR/
-  // COMMUNITY_SERVANT would have been incorrectly blocked here too).
-  if (!tenantId || !role || !isAdminTier(role) || !token) redirect('/login');
+  // FP-338: Leader tier and above may send invitations. A Leader is offered Member and
+  // Leader roles only (the server refuses the others anyway); Admin tier sees every role.
+  if (!tenantId || !role || !isLeaderTierOrAbove(role) || !token) redirect('/login');
 
   const [groups, roleCatalog] = await Promise.all([
     listGroups(tenantId),
@@ -38,7 +37,7 @@ export default async function InvitePage() {
         <p className="mb-6 text-sm text-zinc-500 dark:text-zinc-400">
           An email will be sent with a link to complete registration. Role and group are set now and cannot be changed by the registrant.
         </p>
-        <InviteForm token={token} groups={groups ?? []} roleCatalog={roleCatalog} />
+        <InviteForm token={token} groups={groups ?? []} roleCatalog={filterRoleCatalogForInviter(roleCatalog, isAdminTier(role))} />
       </div>
     </main>
   );
