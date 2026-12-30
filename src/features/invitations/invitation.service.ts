@@ -7,6 +7,7 @@ import type { InvitationDisplayRow } from './invitation.types';
 import type { InvitationRow } from './invitation.types';
 import { keepInvitationEmailOnlyWhenPending } from './invitationEmail';
 import { isAuthUserNotFound } from '@/src/lib/auth/authUserNotFound';
+import { canInviteTier, canRevokeInvitation } from './invitationPermissions';
 
 function serviceClient() {
   return createClient(
@@ -48,6 +49,9 @@ export interface InviteMemberInput {
   roleCatalogEntryId: string;
   groupId?: string | null;
   redirectTo?: string;
+  // FP-338: Admin tier may invite any tier; a Leader may invite Member and Leader only.
+  // Required, so a caller cannot forget it. The caller works it out from its own role.
+  callerIsAdminTier: boolean;
 }
 
 export async function inviteMember(
@@ -55,12 +59,20 @@ export async function inviteMember(
   invitedByMemberId: string,
   input: InviteMemberInput
 ): Promise<InvitationRow> {
-  const { email, roleCatalogEntryId, groupId = null, redirectTo } = input;
+  const { email, roleCatalogEntryId, groupId = null, redirectTo, callerIsAdminTier } = input;
 
   // Throws NOT_FOUND if roleCatalogEntryId is missing/cross-tenant — the
   // route below maps that to a clean 422 rather than a raw FK-violation 500.
   const roleEntry = await getRoleCatalogEntryById(roleCatalogEntryId, tenantId);
   const role = roleEntry.tier;
+
+  // FP-338: refuse a tier this caller may not invite, before the duplicate check and
+  // before any Auth user exists.
+  if (!canInviteTier(callerIsAdminTier, roleEntry.tier)) {
+    const err = new Error('You can invite Member and Leader roles only.') as Error & { code: string };
+    err.code = 'FORBIDDEN_SCOPE';
+    throw err;
+  }
 
   // Guard: no duplicate pending invite for this email in this tenant.
   const alreadyPending = await pendingInvitationExistsForEmail(tenantId, email);
@@ -169,16 +181,18 @@ export async function inviteMember(
   return invitation;
 }
 
-export async function listInvitations(tenantId: string): Promise<InvitationDisplayRow[]> {
+export async function listInvitations(tenantId: string, viewerMemberId?: string): Promise<InvitationDisplayRow[]> {
   // FP-293 / FP-318: only a pending invitation carries the person's email. Accepted and
   // revoked rows (including removal placeholders) never send one to the browser or the API.
-  return keepInvitationEmailOnlyWhenPending(await listInvitationsWithNames(tenantId));
+  return keepInvitationEmailOnlyWhenPending(await listInvitationsWithNames(tenantId, viewerMemberId));
 }
 
 export async function revokeInvitation(
   tenantId: string,
-  adminMemberId: string,
-  invitationId: string
+  actorMemberId: string,
+  invitationId: string,
+  // FP-338: Admin tier may revoke any invitation; anyone else only one they sent.
+  callerIsAdminTier: boolean
 ): Promise<void> {
   // Early check: fast, clear error before touching Auth — not the sole guard
   // (revoke_invitation() re-verifies with FOR UPDATE inside its own transaction).
@@ -186,6 +200,13 @@ export async function revokeInvitation(
   if (!invitation) {
     const err = new Error('Invitation not found') as Error & { code: string };
     err.code = 'NOT_FOUND';
+    throw err;
+  }
+  // FP-338: the owner check lives here because the revoke_invitation() RPC has no role check.
+  // It runs before the status check and before the Auth user is touched.
+  if (!canRevokeInvitation({ callerIsAdminTier, callerMemberId: actorMemberId, invitedBy: invitation.invited_by })) {
+    const err = new Error('You can revoke only invitations you sent.') as Error & { code: string };
+    err.code = 'FORBIDDEN_SCOPE';
     throw err;
   }
   if (invitation.status !== 'PENDING') {
@@ -216,7 +237,7 @@ export async function revokeInvitation(
   // Step 2: Atomically update status → REVOKED and write audit log.
   const { error: rpcError } = await db.rpc('revoke_invitation', {
     p_invitation_id: invitationId,
-    p_admin_member_id: adminMemberId,
+    p_admin_member_id: actorMemberId,
   });
   if (rpcError) {
     const err = new Error(rpcError.message) as Error & { code: string };

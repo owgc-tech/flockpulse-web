@@ -181,7 +181,7 @@ async function main() {
 
   const revokee = await authUser('revokee');
   const inv2 = await insertInvitation({ tenantId: reg.tenantId, email: revokee.email, role: 'MEMBER', roleCatalogEntryId: null, groupId: null, invitedBy: reg.memberId, authUserId: revokee.id });
-  await revokeInvitation(reg.tenantId, reg.memberId, inv2.id);
+  await revokeInvitation(reg.tenantId, reg.memberId, inv2.id, true);
   const revokeEntries = await auditRows('invitation', inv2.id);
   const invKeys = new Set(['id', 'tenant_id', 'role', 'role_catalog_entry_id', 'group_id', 'invited_by', 'status', 'invited_at', 'responded_at']);
   const keysSeen = revokeEntries.flatMap((e: { before_value: object | null; after_value: object | null }) => [...Object.keys(e.before_value ?? {}), ...Object.keys(e.after_value ?? {})]);

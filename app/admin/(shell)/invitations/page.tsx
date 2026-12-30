@@ -18,12 +18,12 @@ export default async function InvitationsPage() {
   const memberId = user.app_metadata?.member_id as string | undefined;
   const token = (await supabase.auth.getSession()).data.session?.access_token;
 
-  // DIP-FP-114-web: read-accessible to Leader-tier; sending/revoking invitations
-  // stays Admin-tier-only (canManage below hides those controls; the API routes
-  // were already Admin-gated and are unchanged).
+  // FP-338: Leader tier and above see every invitation and may send one. Revoke shows only
+  // on invitations the viewer sent (Admin tier: all); canManage (Admin tier) now only
+  // decides the invitee-name link to the member profile.
   if (!tenantId || !role || !isLeaderTierOrAbove(role) || !memberId || !token) redirect('/login');
 
-  const invitations = await listInvitations(tenantId);
+  const invitations = await listInvitations(tenantId, memberId);
 
   // FP-228: tenant name via the service-role path — the user-scoped client no
   // longer has any table access.
@@ -40,14 +40,12 @@ export default async function InvitationsPage() {
               All invitations sent for this organisation.
             </p>
           </div>
-          {canManage && (
-            <a
-              href="/admin/invite"
-              className="rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-            >
-              Send invite
-            </a>
-          )}
+          <a
+            href="/admin/invite"
+            className="rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+          >
+            Send invite
+          </a>
         </div>
         <InvitationsTable initialInvitations={invitations} token={token} tenantName={tenantName} canManage={canManage} />
       </div>

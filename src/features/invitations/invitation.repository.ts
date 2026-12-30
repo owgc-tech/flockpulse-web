@@ -3,6 +3,7 @@ import { listRoleCatalog } from '@/src/features/role-catalog/role-catalog.servic
 import { ROLE_LABELS } from '@/src/lib/auth/roleLabels';
 import { memberDisplayName } from '@/src/features/members/memberDisplay';
 import type { InvitationDisplayRow, InvitationRow, MemberRole } from './invitation.types';
+import { isInvitedByViewer } from './invitationPermissions';
 
 function serviceClient() {
   return createClient(
@@ -54,7 +55,7 @@ export async function listInvitations(tenantId: string): Promise<InvitationRow[]
 
 // Returns invitations with group_id → group name and invited_by → inviter name resolved.
 // Two-step lookup avoids PostgREST embed ambiguity (multiple FK paths to members/groups).
-export async function listInvitationsWithNames(tenantId: string): Promise<InvitationDisplayRow[]> {
+export async function listInvitationsWithNames(tenantId: string, viewerMemberId?: string): Promise<InvitationDisplayRow[]> {
   const db = serviceClient();
   const rows = await listInvitations(tenantId);
   if (rows.length === 0) return [];
@@ -111,6 +112,8 @@ export async function listInvitationsWithNames(tenantId: string): Promise<Invita
     status: r.status,
     group_name: r.group_id ? (groupMap.get(r.group_id) ?? null) : null,
     inviter_name: memberMap.get(r.invited_by) ?? r.invited_by,
+    // FP-338: only a flag, never the inviter's id.
+    invited_by_me: isInvitedByViewer(r.invited_by, viewerMemberId),
     invited_at: r.invited_at,
     responded_at: r.responded_at,
     member: r.status === 'ACCEPTED' ? (acceptedMap.get(r.auth_user_id) ?? null) : null,
