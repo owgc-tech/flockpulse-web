@@ -9,7 +9,8 @@ interface Props {
   initialInvitations: InvitationDisplayRow[];
   token: string;
   tenantName?: string;
-  // DIP-FP-114-web: Admin-tier only — Leader-tier gets read-only access, no Revoke.
+  // Admin tier. FP-338: Admin tier can revoke any pending invitation and open the invitee's
+  // profile; a Leader can revoke only rows flagged invited_by_me, and gets no profile link.
   canManage: boolean;
 }
 
@@ -43,6 +44,10 @@ export default function InvitationsTable({ initialInvitations, token, tenantName
   const [isPending, startTransition] = useTransition();
 
   const visible = filter === 'ALL' ? invitations : invitations.filter(i => i.status === filter);
+
+  // FP-338: Revoke shows on a pending row the viewer may revoke (Admin tier: any; a Leader: their own).
+  const canRevoke = (inv: InvitationDisplayRow) => inv.status === 'PENDING' && (canManage || inv.invited_by_me);
+  const showActions = canManage || visible.some(i => i.invited_by_me);
 
   async function handleRevoke(id: string, email: string) {
     if (!confirm(`Revoke invitation for ${email}? The invitation link will be permanently deactivated.`)) return;
@@ -129,7 +134,7 @@ export default function InvitationsTable({ initialInvitations, token, tenantName
                     </div>
                   ))}
                 </dl>
-                {canManage && inv.status === 'PENDING' && (
+                {canRevoke(inv) && (
                   <div className="mt-4 border-t border-zinc-100 pt-3 dark:border-zinc-800">
                     <button
                       onClick={() => handleRevoke(inv.id, inv.email)}
@@ -157,7 +162,7 @@ export default function InvitationsTable({ initialInvitations, token, tenantName
                 <th className="px-4 py-3 text-left font-medium text-zinc-500 dark:text-zinc-400">Invited by</th>
                 <th className="px-4 py-3 text-left font-medium text-zinc-500 dark:text-zinc-400">Invited</th>
                 <th className="px-4 py-3 text-left font-medium text-zinc-500 dark:text-zinc-400">Responded</th>
-                {canManage && <th className="px-4 py-3"></th>}
+                {showActions && <th className="px-4 py-3"></th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -187,9 +192,9 @@ export default function InvitationsTable({ initialInvitations, token, tenantName
                     <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">
                       {inv.responded_at ? new Date(inv.responded_at).toLocaleDateString() : '—'}
                     </td>
-                    {canManage && (
+                    {showActions && (
                       <td className="whitespace-nowrap px-4 py-3">
-                        {inv.status === 'PENDING' && (
+                        {canRevoke(inv) && (
                           <button
                             onClick={() => handleRevoke(inv.id, inv.email)}
                             disabled={revoking === inv.id || isPending}

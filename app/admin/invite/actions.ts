@@ -2,12 +2,12 @@
 
 import { createClient } from '@supabase/supabase-js';
 import { inviteMember } from '@/src/features/invitations/invitation.service';
-import { isAdminTier, type Role } from '@/src/lib/auth/middleware';
+import { isAdminTier, isLeaderTierOrAbove, type Role } from '@/src/lib/auth/middleware';
 
-// Resolve the calling Admin's tenantId and memberId from their JWT. Sending
-// invitations stays Admin-tier-only (DIP-FP-114-web) — isAdminTier() also fixes
-// the FP-113 Admin-tier-synonym gap the old literal `role !== 'ADMIN'` had.
-async function getAdminContext(token: string): Promise<{ tenantId: string; memberId: string } | null> {
+// Resolve the caller's tenantId, memberId and tier from their JWT. FP-338: Leader tier and
+// above may send invitations; whether the caller is Admin tier decides which roles they may
+// invite (inviteMember() enforces it).
+async function getInviterContext(token: string): Promise<{ tenantId: string; memberId: string; callerIsAdminTier: boolean } | null> {
   const supabase = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -19,8 +19,8 @@ async function getAdminContext(token: string): Promise<{ tenantId: string; membe
   const memberId = user.app_metadata?.member_id as string | undefined;
   const role = user.app_metadata?.role as Role | undefined;
 
-  if (!tenantId || !memberId || !role || !isAdminTier(role)) return null;
-  return { tenantId, memberId };
+  if (!tenantId || !memberId || !role || !isLeaderTierOrAbove(role)) return null;
+  return { tenantId, memberId, callerIsAdminTier: isAdminTier(role) };
 }
 
 export interface InviteActionState {
@@ -39,7 +39,7 @@ export async function sendInviteAction(
   _prev: InviteActionState,
   formData: FormData
 ): Promise<InviteActionState> {
-  const ctx = await getAdminContext(token);
+  const ctx = await getInviterContext(token);
   if (!ctx) return { error: 'Unauthorized' };
 
   const email = formData.get('email') as string;
@@ -57,10 +57,11 @@ export async function sendInviteAction(
 
   try {
     const redirectTo = `${process.env.NEXT_PUBLIC_SITE_URL}/register/set-password`;
-    const invitation = await inviteMember(ctx.tenantId, ctx.memberId, { email, roleCatalogEntryId, groupId, redirectTo });
+    const invitation = await inviteMember(ctx.tenantId, ctx.memberId, { email, roleCatalogEntryId, groupId, redirectTo, callerIsAdminTier: ctx.callerIsAdminTier });
     return { success: true, invitationId: invitation.id };
   } catch (err: unknown) {
     const code = (err as { code?: string }).code;
+    if (code === 'FORBIDDEN_SCOPE') return { error: 'You can invite Member and Leader roles only.' };
     if (code === 'DUPLICATE_INVITE') return { error: `A pending invite for ${email} already exists` };
     if (code === 'INVITE_FAILED') return { error: `Could not send invite: ${(err as Error).message}` };
     if (code === 'NOT_FOUND') return { error: 'Invalid role selected' };

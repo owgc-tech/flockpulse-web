@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { withAuth, requireRole, errorResponse } from '@/src/lib/auth/middleware';
+import { withAuth, requireRole, errorResponse, isAdminTier } from '@/src/lib/auth/middleware';
 import { inviteMember, listInvitations } from '@/src/features/invitations/invitation.service';
 import { listRoleCatalog } from '@/src/features/role-catalog/role-catalog.service';
 import { ROLE_LABELS } from '@/src/lib/auth/roleLabels';
 
 const requireAdmin = requireRole('ADMIN');
+// FP-338: a Leader may send invitations (Member and Leader roles only, enforced in the service).
+const requireLeader = requireRole('LEADER');
 
 // GET /api/invitations — Admin lists all invitations for the tenant with resolved names.
 // Optional ?status=PENDING|ACCEPTED|REVOKED filter.
@@ -15,7 +17,7 @@ export const GET = (req: NextRequest) =>
       return errorResponse('INVALID_VALUE', 'status must be PENDING, ACCEPTED, or REVOKED', 400);
     }
     try {
-      let invitations = await listInvitations(ctx.tenantId);
+      let invitations = await listInvitations(ctx.tenantId, ctx.memberId);
       if (status) invitations = invitations.filter(i => i.status === status);
       return NextResponse.json({ data: invitations });
     } catch {
@@ -23,11 +25,12 @@ export const GET = (req: NextRequest) =>
     }
   }));
 
-// POST /api/invitations — Admin sends an invite email to a prospective member.
+// POST /api/invitations — Admin tier or Leader sends an invite email to a prospective member.
+// FP-338: a Leader may invite Member and Leader roles only (FORBIDDEN_SCOPE otherwise).
 // role and groupId are locked at invite time — never editable by the registrant.
-// tenant_id is always derived server-side from the calling Admin's JWT.
+// tenant_id is always derived server-side from the caller's JWT.
 export const POST = (req: NextRequest) =>
-  withAuth(req, requireAdmin(async (req, ctx) => {
+  withAuth(req, requireLeader(async (req, ctx) => {
     const body = await req.json().catch(() => null);
     if (!body) return errorResponse('INVALID_BODY', 'Request body required', 400);
 
@@ -69,10 +72,12 @@ export const POST = (req: NextRequest) =>
         roleCatalogEntryId: roleEntry.id,
         groupId: groupId ?? null,
         redirectTo: `${origin}/register/set-password`,
+        callerIsAdminTier: isAdminTier(ctx.role),
       });
       return NextResponse.json({ data: invitation }, { status: 201 });
     } catch (err: unknown) {
       const code = (err as { code?: string }).code;
+      if (code === 'FORBIDDEN_SCOPE') return errorResponse('FORBIDDEN_SCOPE', 'You can invite Member and Leader roles only.', 403);
       if (code === 'DUPLICATE_INVITE') return errorResponse('DUPLICATE_INVITE', (err as Error).message, 409);
       if (code === 'INVITE_FAILED') return errorResponse('INVITE_FAILED', (err as Error).message, 502);
       if (code === 'METADATA_WRITE_FAILED') return errorResponse('METADATA_WRITE_FAILED', (err as Error).message, 500);
