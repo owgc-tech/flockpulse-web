@@ -4,6 +4,7 @@ on:
     branches:
       - dev
       - main
+      - 'batch/**'
 jobs:
   code-quality:
     name: Lint, Typecheck, Build
